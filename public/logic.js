@@ -1,0 +1,92 @@
+// Pure helpers: no network, no DOM. Used by the page and by the tests.
+export const TYPOS = {
+  'gmial.com':'gmail.com','gmai.com':'gmail.com','gnail.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gamil.com':'gmail.com','gmaill.com':'gmail.com',
+  'hotmial.com':'hotmail.com','hotmal.com':'hotmail.com','hotmail.con':'hotmail.com','hotmail.co':'hotmail.com',
+  'yaho.com':'yahoo.com','yahooo.com':'yahoo.com','yahoo.con':'yahoo.com','yhoo.com':'yahoo.com',
+  'outlok.com':'outlook.com','outlook.con':'outlook.com','icloud.con':'icloud.com','iclould.com':'icloud.com','gmail.gr':'gmail.com',
+};
+export const ROLE = /^(info|sales|admin|support|contact|office|hello|marketing|webmaster|noreply|no-reply|postmaster|abuse|billing|team|hr|press|media|help|enquiries|mail|accounts|reception)$/i;
+export const DISPOSABLE = new Set(['mailinator.com','guerrillamail.com','10minutemail.com','tempmail.com','temp-mail.org','trashmail.com','yopmail.com','throwawaymail.com','sharklasers.com','getnada.com','dispostable.com','maildrop.cc','fakeinbox.com','mintemail.com','spamgourmet.com']);
+const EMAIL_RE = /^[A-Za-z0-9._%+\-']+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$/;
+
+export const normalizeEmail = (e) => String(e || '').trim().replace(/^<|>$/g, '').replace(/\s+/g, '').toLowerCase();
+
+// subscribers: [{uuid,email,first_name,last_name,tags}] -> items with local findings
+export function analyse(subscribers) {
+  const seen = new Set();
+  return subscribers.map((s) => {
+    const email = normalizeEmail(s.email);
+    const it = { ...s, email_clean: email, hard: '', suggestion: '', role: false, reach: '', why: '' };
+    if (!email || !EMAIL_RE.test(email) || email.includes('..')) it.hard = 'invalid format';
+    else if (seen.has(email)) it.hard = 'duplicate';
+    else {
+      seen.add(email);
+      const [user, dom] = email.split('@');
+      if (DISPOSABLE.has(dom)) it.hard = 'disposable address';
+      if (TYPOS[dom]) it.suggestion = `${user}@${TYPOS[dom]}`;
+      if (ROLE.test(user)) it.role = true;
+    }
+    return it;
+  });
+}
+
+// Which pile does one item belong to right now?  send | review | exclude | unchecked
+export function groupOf(it, opts) {
+  if (it.hard) return 'exclude';
+  if (it.suggestion) return 'review';
+  if (it.reach === 'invalid') return 'exclude';
+  if (opts.reacher && !it.reach) return 'unchecked';
+  if (it.role && !opts.includeRole) return 'review';
+  if (it.reach === 'risky') return opts.includeRisky ? 'send' : 'review';
+  if (it.reach === 'unknown') return opts.includeUnknown ? 'send' : 'review';
+  return 'send';
+}
+
+function shuffle(a, rnd) { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; }
+
+// Splits the "send" pile into N batches (default 2) of near-equal size.
+export function plan(items, opts) {
+  const groups = { send: [], review: [], exclude: [], unchecked: [] };
+  for (const it of items) groups[groupOf(it, opts)].push(it);
+  const pool = opts.shuffle ? shuffle(groups.send, opts.rnd || Math.random) : groups.send;
+  const n = Math.max(1, opts.batches || 2); const batches = Array.from({ length: n }, () => []);
+  pool.forEach((it, i) => batches[Math.floor((i * n) / pool.length)].push(it));
+  return { batches, review: groups.review, exclude: groups.exclude, unchecked: groups.unchecked };
+}
+
+const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+export function toCsv(rows, columns) { return [columns.join(','), ...rows.map((r) => columns.map((c) => q(r[c])).join(','))].join('\n'); }
+
+// ---- repeat runs: remember who was checked, via tags on the contact in Mailcoach
+export const HY = { safe: 'hygiene-ok', risky: 'hygiene-risky', unknown: 'hygiene-unknown', invalid: 'hygiene-invalid' };
+export const verifiedTag = (d = new Date()) => 'verified-' + d.toISOString().slice(0, 7);
+const monthIndex = (y, m) => y * 12 + m;
+
+// Reuses an earlier result when the contact carries a recent verified-YYYY-MM tag plus a hygiene-* tag.
+export function applyPrior(items, months, now = new Date()) {
+  if (!months) return 0;
+  const cutoff = monthIndex(now.getUTCFullYear(), now.getUTCMonth()) - months; let n = 0;
+  for (const it of items) {
+    if (it.hard || it.reach) continue;
+    const tags = it.tags || [];
+    const when = tags.map((t) => /^verified-(\d{4})-(\d{2})$/.exec(t)).filter(Boolean).map((m) => monthIndex(+m[1], +m[2] - 1)).sort((a, b) => b - a)[0];
+    if (when === undefined || when < cutoff) continue;
+    const found = Object.entries(HY).find(([, tag]) => tags.includes(tag));
+    if (!found) continue;
+    it.reach = found[0]; it.why = 'checked earlier'; it.prior = true; n++;
+  }
+  return n;
+}
+
+// Tags to add and to remove for one contact when results are written back.
+export function tagsFor(it, groupTag, now = new Date()) {
+  const add = [groupTag]; let outcome = '';
+  if (it.hard === 'invalid format' || it.hard === 'disposable address') outcome = HY.invalid;
+  else if (it.reach) { outcome = HY[it.reach]; if (!it.prior) add.push(verifiedTag(now)); }
+  if (outcome) add.push(outcome);
+  const remove = (it.tags || []).filter((t) => Object.values(HY).includes(t) && t !== outcome);
+  return { add, remove };
+}
+
+// Only clear-cut cases are offered for suppression: mailbox not found, not a typo candidate.
+export const suppressible = (it) => !it.hard && it.reach === 'invalid' && !it.suggestion;

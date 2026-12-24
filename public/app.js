@@ -1,0 +1,107 @@
+import { analyse, plan, groupOf, toCsv, applyPrior, tagsFor, suppressible } from './logic.js';
+const $ = (id) => document.getElementById(id);
+let pw = sessionStorage.getItem('pw') || '', items = [], listName = '', reacherOn = true, stopFlag = false;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'x-app-password': pw, 'content-type': 'application/json' } });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) throw Object.assign(new Error(j.error || `Error ${r.status}`), { status: r.status });
+  return j;
+}
+const show = (id, on = true) => $(id).classList.toggle('hide', !on);
+const opts = () => ({ reacher: reacherOn, includeUnknown: $('oUnknown').checked, includeRisky: $('oRisky').checked, includeRole: $('oRole').checked, shuffle: $('oShuffle').checked, batches: +$('nb').value || 2 });
+
+async function start() {
+  try { const { lists } = await api('/api/lists'); sessionStorage.setItem('pw', pw);
+    $('lists').innerHTML = lists.map((l) => `<option value="${l.uuid}" data-name="${l.name.replace(/"/g, '&quot;')}">${l.name}${l.count != null ? ` (${l.count})` : ''}</option>`).join('');
+    show('login', false); show('s1'); }
+  catch (e) { $('loginErr').textContent = e.status === 401 ? 'Wrong password.' : e.message; show('login'); }
+}
+$('go').onclick = () => { pw = $('pw').value; start(); }; $('pw').onkeydown = (e) => e.key === 'Enter' && $('go').click();
+if (pw) start();
+
+$('load').onclick = async () => {
+  const sel = $('lists'); const uuid = sel.value; listName = sel.selectedOptions[0].dataset.name; let all = [], cursor = '';
+  $('load').disabled = true; $('loadMsg').textContent = 'Loading…';
+  try { do { const j = await api(`/api/subscribers?${cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + uuid}`); all = all.concat(j.subscribers); cursor = j.next || ''; $('loadMsg').textContent = `Loaded ${all.length}…`; } while (cursor);
+    items = analyse(all); const cached = JSON.parse(sessionStorage.getItem('cache:' + uuid) || '{}');
+    for (const it of items) if (cached[it.email_clean]) Object.assign(it, cached[it.email_clean]);
+    const reused = applyPrior(items, +$('fresh').value);
+    window.__uuid = uuid; $('prefix').value = 'clean-' + new Date().toISOString().slice(0, 7);
+    $('loadMsg').textContent = `${all.length} subscribed contacts loaded from “${listName}”.` + (reused ? ` ${reused} were checked recently and will be skipped.` : ''); show('s2'); show('s3'); render(); }
+  catch (e) { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
+  $('load').disabled = false;
+};
+
+function stat(n, label, cls = '') { return `<div class="stat ${cls}"><b>${n}</b><span>${label}</span></div>`; }
+function render() {
+  const o = opts(), c = (f) => items.filter(f).length; const checked = c((i) => i.reach);
+  $('stats').innerHTML = stat(items.length, 'contacts') + stat(c((i) => i.hard === 'invalid format'), 'invalid format', 'bad') + stat(c((i) => i.hard === 'duplicate'), 'duplicates', 'bad') +
+    stat(c((i) => i.suggestion), 'possible typos', 'warn') + stat(c((i) => i.role), 'role addresses', 'warn') + stat(checked, 'checked with Reacher', 'ok') +
+    stat(c((i) => i.reach === 'invalid'), 'mailbox not found', 'bad');
+  const p = plan(items, { ...o, shuffle: false });
+  $('planStats').innerHTML = p.batches.map((b, k) => stat(b.length, `batch ${k + 1}`, 'ok')).join('') + stat(p.review.length, 'to review', 'warn') + stat(p.exclude.length, 'excluded', 'bad') + (p.unchecked.length ? stat(p.unchecked.length, 'not checked yet', 'warn') : '');
+  const revAll = [...p.review, ...p.exclude.filter((i) => i.hard !== 'duplicate')], rev = revAll.slice(0, 200);
+  $('rev').innerHTML = rev.map((i) => `<tr><td>${esc(i.email_clean || i.email)}</td><td>${esc(i.hard || reason(i))}</td><td>${esc(i.suggestion)}</td></tr>`).join('');
+  $('revMore').textContent = revAll.length > rev.length ? 'Showing the first 200. Download the CSV for the rest.' : ''; show('s4', rev.length > 0);
+}
+const esc = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const reason = (i) => (i.reach === 'invalid' ? 'mailbox not found' : [i.role ? 'role address' : '', i.suggestion ? 'possible typo' : '', i.why].filter(Boolean).join(', ') || i.reach);
+['oUnknown', 'oRisky', 'oRole', 'nb'].forEach((id) => ($(id).onchange = render));
+
+$('stop').onclick = () => { stopFlag = true; };
+$('run').onclick = async () => {
+  const todo = items.filter((i) => !i.hard && !i.reach); if (!todo.length) { $('runMsg').textContent = 'Everything is already checked.'; return; }
+  stopFlag = false; $('run').disabled = true; $('stop').disabled = false; let done = 0, idx = 0; const total = todo.length; const cacheKey = 'cache:' + window.__uuid;
+  const cache = JSON.parse(sessionStorage.getItem(cacheKey) || '{}'); let firstErr = '';
+  async function worker() { while (!stopFlag && idx < todo.length) { const it = todo[idx++];
+      try { const r = await api('/api/verify', { method: 'POST', body: JSON.stringify({ email: it.email_clean }) });
+        if (r.configured === false) { reacherOn = false; stopFlag = true; firstErr = 'Reacher is not set up on the server (REACHER_URL). Local checks only.'; break; }
+        it.reach = r.reach; it.why = r.why || ''; cache[it.email_clean] = { reach: it.reach, why: it.why }; }
+      catch (e) { if (e.status === 401) { stopFlag = true; firstErr = 'Signed out. Reload and sign in again.'; break; } it.reach = 'unknown'; it.why = 'check failed'; }
+      done++; $('prog').style.width = (100 * done) / total + '%'; $('runMsg').textContent = `${done} of ${total} checked`;
+      if (done % 10 === 0) { sessionStorage.setItem(cacheKey, JSON.stringify(cache)); render(); } } }
+  await Promise.all(Array.from({ length: +$('conc').value }, worker));
+  sessionStorage.setItem(cacheKey, JSON.stringify(cache)); render();
+  $('runMsg').textContent = firstErr || (stopFlag ? `Paused at ${done} of ${total}. Press check again to continue.` : `Done. ${done} checked.`);
+  $('run').disabled = false; $('stop').disabled = true;
+};
+
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = name; a.click(); }
+const cols = ['email', 'email_clean', 'first_name', 'last_name', 'group', 'reason', 'suggestion'];
+const row = (i, g) => ({ ...i, group: g, reason: i.hard || reason(i) });
+$('csvAll').onclick = () => { const o = opts(); download('list-report.csv', toCsv(items.map((i) => row(i, groupOf(i, o))), cols)); };
+$('csvReview').onclick = () => { const o = opts(); download('list-review.csv', toCsv(items.filter((i) => ['review', 'exclude'].includes(groupOf(i, o))).map((i) => row(i, groupOf(i, o))), cols)); };
+
+let pending = null;
+$('apply').onclick = () => {
+  const o = opts(), p = plan(items, o), pre = ($('prefix').value || 'clean').trim().replace(/[^\w .:-]/g, '-');
+  const reused = items.filter((i) => (i.tags || []).some((t) => t.startsWith(pre + '-batch-'))).length;
+  if (reused && !confirm(`${reused} contacts already carry a “${pre}-batch-…” tag. Using the same name again can put someone in two batches. Pick a new tag name, or press OK to continue anyway.`)) return;
+  if (p.unchecked.length && !confirm(`${p.unchecked.length} contacts are not checked with Reacher yet. They will be left untagged. Continue?`)) return;
+  pending = [...p.batches.map((b, k) => ({ tag: `${pre}-batch-${k + 1}`, list: b })), { tag: `${pre}-review`, list: p.review }, { tag: `${pre}-exclude`, list: p.exclude }].filter((g) => g.list.length);
+  $('dlgBody').innerHTML = `<p>List: <b>${esc(listName)}</b></p><ul>${pending.map((g) => `<li><b>${esc(g.tag)}</b>: ${g.list.length} contacts</li>`).join('')}</ul>`; $('dlg').showModal();
+};
+$('no').onclick = () => $('dlg').close();
+$('yes').onclick = async () => {
+  $('dlg').close(); const jobs = pending.flatMap((g) => g.list.map((i) => ({ uuid: i.uuid, ...tagsFor(i, g.tag) }))); let done = 0, failed = 0, idx = 0;
+  $('apply').disabled = true;
+  async function worker() { while (idx < jobs.length) { const j = jobs[idx++]; try { await api('/api/tag', { method: 'POST', body: JSON.stringify({ uuid: j.uuid, tags: j.add, remove: j.remove }) }); } catch { failed++; }
+      done++; $('prog2').style.width = (100 * done) / jobs.length + '%'; $('applyMsg').textContent = `Updated ${done} of ${jobs.length}${failed ? `, ${failed} failed` : ''}`; } }
+  await Promise.all(Array.from({ length: 3 }, worker));
+  $('applyMsg').textContent = failed ? `Done, but ${failed} could not be updated. Run it again to retry.` : `Done. ${jobs.length} contacts updated in Mailcoach.`; $('apply').disabled = false;
+};
+
+let toBlock = [];
+$('suppress').onclick = () => {
+  toBlock = items.filter(suppressible); if (!toBlock.length) { $('applyMsg').textContent = 'No “mailbox not found” addresses to block.'; return; }
+  $('dlg2Body').innerHTML = `<p><b>${toBlock.length}</b> addresses from “${esc(listName)}”:</p><p class="msg">${toBlock.slice(0, 8).map((i) => esc(i.email_clean)).join('<br>')}${toBlock.length > 8 ? `<br>… and ${toBlock.length - 8} more` : ''}</p>`; $('dlg2').showModal();
+};
+$('no2').onclick = () => $('dlg2').close();
+$('yes2').onclick = async () => {
+  $('dlg2').close(); let done = 0, failed = 0, idx = 0; $('suppress').disabled = true;
+  async function worker() { while (idx < toBlock.length) { const i = toBlock[idx++]; try { await api('/api/suppress', { method: 'POST', body: JSON.stringify({ email: i.email_clean }) }); } catch { failed++; }
+      done++; $('prog2').style.width = (100 * done) / toBlock.length + '%'; $('applyMsg').textContent = `Blocked ${done} of ${toBlock.length}${failed ? `, ${failed} failed` : ''}`; } }
+  await Promise.all(Array.from({ length: 3 }, worker));
+  $('applyMsg').textContent = failed ? `Blocked ${toBlock.length - failed}; ${failed} failed. Run it again to retry.` : `Done. ${toBlock.length} addresses blocked in Mailcoach.`; $('suppress').disabled = false;
+};

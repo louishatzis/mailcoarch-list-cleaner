@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>List cleaner</title>
+<style>
+:root{--bg:#0a1535;--card:#111f4a;--line:#27386e;--gold:#e0bb62;--gold2:#c9a24e;--txt:#eef1fa;--mut:#9aa8d0;--ok:#6fd49a;--warn:#f0c15a;--bad:#ef7f7f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 80px}h1{font-weight:600;letter-spacing:.02em;margin:0 0 4px;color:var(--gold)}
+.sub{color:var(--mut);margin:0 0 22px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:0 0 16px}
+.card h2{margin:0 0 10px;font-size:16px;color:var(--gold)}label{display:block;color:var(--mut);font-size:13px;margin:8px 0 4px}
+input,select{background:#0b1740;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;min-width:220px}
+input[type=checkbox]{min-width:0;margin-right:8px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+button{background:var(--gold);color:#1a1405;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2)}button:disabled{opacity:.4;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.stat{background:#0b1740;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:24px}.ok b{color:var(--ok)}.warn b{color:var(--warn)}.bad b{color:var(--bad)}.stat span{color:var(--mut);font-size:12px}
+.bar{height:8px;background:#0b1740;border-radius:6px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
+.msg{color:var(--mut);font-size:13px}.err{color:var(--bad)}.hide{display:none}.pill{padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);border-radius:12px;max-width:520px}dialog::backdrop{background:#000a}
+</style></head><body><main>
+<h1>List cleaner</h1><p class="sub">Pick any Mailcoach list, check the addresses, split the good ones into batches. Nothing is sent, unsubscribed or deleted. It adds tags, and only blocks addresses after you confirm.</p>
+
+<section class="card" id="login"><h2>Sign in</h2><div class="row"><div><label>Password</label><input id="pw" type="password" autocomplete="current-password"></div><button id="go">Sign in</button></div><p class="msg err" id="loginErr"></p></section>
+
+<section class="card hide" id="s1"><h2>1. Choose a list</h2><div class="row"><div><label>Mailcoach list</label><select id="lists"></select></div><div><label>Skip contacts already checked in the last</label><select id="fresh"><option value="3" selected>3 months</option><option value="1">1 month</option><option value="6">6 months</option><option value="0">never skip (check everyone)</option></select></div><button id="load">Load subscribers</button></div><p class="msg" id="loadMsg"></p></section>
+
+<section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div>
+<div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option selected>3</option><option>5</option></select></div>
+<button id="run">Check with Reacher</button><button class="ghost" id="stop" disabled>Pause</button></div>
+<div class="bar"><i id="prog"></i></div><p class="msg" id="runMsg"></p></section>
+
+<section class="card hide" id="s3"><h2>3. Plan the batches</h2>
+<div class="row"><div><label>Number of batches</label><input id="nb" type="number" min="1" max="10" value="2" style="min-width:90px"></div>
+<div><label>Tag name starts with</label><input id="prefix" value=""></div></div>
+<label><input type="checkbox" id="oUnknown" checked>Include “unknown” (Gmail, Microsoft and others don’t reveal if a mailbox exists)</label>
+<label><input type="checkbox" id="oRisky">Include “risky” (catch-all domains, full inboxes)</label>
+<label><input type="checkbox" id="oRole">Include role addresses (info@, sales@ …)</label>
+<label><input type="checkbox" id="oShuffle" checked>Shuffle before splitting</label>
+<div class="stats" id="planStats"></div>
+<div class="row"><button class="ghost" id="csvAll">Download full report (CSV)</button><button class="ghost" id="csvReview">Download review list (CSV)</button><button id="apply">Add tags in Mailcoach…</button><button class="ghost" id="suppress">Block not-found addresses…</button></div>
+<p class="msg" id="applyMsg"></p><div class="bar"><i id="prog2"></i></div></section>
+
+<section class="card hide" id="s4"><h2>Needs your decision</h2><table><thead><tr><th>Email</th><th>Why</th><th>Suggested fix</th></tr></thead><tbody id="rev"></tbody></table><p class="msg" id="revMore"></p></section>
+
+<dialog id="dlg2"><h3 style="margin-top:0;color:var(--gold)">Block these addresses in Mailcoach?</h3><div id="dlg2Body"></div>
+<p class="msg">They are added to Mailcoach’s suppression list, so no campaign on any list will send to them again. Only addresses whose mailbox was not found are included. You can remove them later in Mailcoach under Suppressions.</p>
+<div class="row" style="justify-content:flex-end"><button class="ghost" id="no2">Cancel</button><button id="yes2">Block them</button></div></dialog>
+<dialog id="dlg"><h3 style="margin-top:0;color:var(--gold)">Add tags to Mailcoach?</h3><div id="dlgBody"></div>
+<p class="msg">This adds tags and refreshes the old check results. Nobody is sent anything, unsubscribed or deleted. Afterwards, send each batch from a Mailcoach campaign that targets its tag.</p>
+<div class="row" style="justify-content:flex-end"><button class="ghost" id="no">Cancel</button><button id="yes">Add tags</button></div></dialog>
+</main>
+<script type="module" src="app.js"></script></body></html>
