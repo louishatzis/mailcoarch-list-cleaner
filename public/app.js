@@ -155,7 +155,7 @@ $('run').onclick = async () => {
   { const sk = parseDomains($('skipDom').value); if (sk.size) for (const i of items) if (!i.hard && (!i.reach || i.failed) && sk.has(i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1))) { i.reach = 'unknown'; i.why = 'not mailbox-checked (you chose to skip this domain)'; i.failed = false; i.skipped = true; } }
   let todo = items.filter((i) => !i.hard && (!i.reach || i.failed)); if (!todo.length) { $('runMsg').textContent = 'Everything is already checked.'; return; }
   stopFlag = false; $('run').disabled = true; $('stop').disabled = false; let done = 0, idx = 0; const total = todo.length; const cacheKey = 'cache:' + window.__uuid;
-  const cache = JSON.parse(sessionStorage.getItem(cacheKey) || '{}'); let firstErr = '', skipped = 0;
+  const cache = JSON.parse(sessionStorage.getItem(cacheKey) || '{}'); let firstErr = '', skipped = 0, consec = 0;
   const dom = (i) => i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1), deadVotes = {}, deadDomains = new Set(), counts = {}, probes = [], others = [];
   for (const i of todo) { const d = dom(i); counts[d] = (counts[d] || 0) + 1; (counts[d] <= 2 ? probes : others).push(i); }
   const spread = (list) => { const g = {}; for (const i of list) (g[dom(i)] = g[dom(i)] || []).push(i); const q = Object.values(g), out = []; for (let n = 0; q.some((x) => x.length > n); n++) for (const x of q) if (x[n]) out.push(x[n]); return out; };
@@ -168,6 +168,8 @@ $('run').onclick = async () => {
         it.reach = r.reach; it.why = r.why || ''; it.catchAll = Boolean(r.catchAll); it.failed = Boolean(r.failed); cache[it.email_clean] = { reach: it.reach, why: it.why, catchAll: it.catchAll, failed: it.failed };
         if (r.deadDomain && (deadVotes[dom(it)] = (deadVotes[dom(it)] || 0) + 1) >= 2) deadDomains.add(dom(it)); }
       catch (e) { if (e.status === 401) { stopFlag = true; firstErr = 'Signed out. Reload and sign in again.'; break; } it.reach = 'unknown'; it.why = 'check failed'; it.failed = true; }
+      consec = it.failed ? consec + 1 : 0;
+      if (consec >= 6 && !stopFlag) { stopFlag = true; firstErr = 'Stopped: 6 checks in a row got no answer, so Reacher seems stuck. Nothing is lost. On the server run “docker restart reacher”, then press Check again to continue.'; }
       done++; $('prog').style.width = (100 * done) / total + '%'; { const mins = (Date.now() - t0) / 60000, rate = mins > 0.15 ? Math.round(done / mins) : 0, left = rate ? Math.max(1, Math.ceil((total - done) / rate)) : 0;
         $('runMsg').textContent = `${done} of ${total} checked` + (rate ? `, about ${rate} per minute, roughly ${left} min left` : ''); }
       if (done % 10 === 0) { sessionStorage.setItem(cacheKey, JSON.stringify(cache)); render(); } } }

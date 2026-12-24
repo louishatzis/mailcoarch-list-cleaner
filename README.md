@@ -110,3 +110,6 @@ If a check times out or the Reacher server cannot be reached, the address is **n
 
 ## Skipping domains in the mailbox check
 In step 2, the box **Don’t mailbox-check these domains** takes one domain per line. Their addresses are not sent to Reacher and are marked “unknown” (included when “Include unknown” is ticked). They get the tag `hygiene-unknown` but no “verified” tag, because they were not verified. Use it for providers that never give a real answer, such as Yahoo and Hotmail, or for a provider that is slowing your Reacher server down, such as Gmail when it starts to throttle the server.
+
+## Safety stop
+If 6 checks in a row get no answer, the page stops by itself and says that Reacher seems stuck. Nothing is lost. On the server run `docker restart reacher`, then press **Check with Reacher** again and only the addresses without an answer are retried. Reacher can also be started with its own time limit for slow mail servers, so that it does not keep working on checks the page has already given up on: add `-e RCH__SMTP_TIMEOUT=10` to the `docker run` command that starts it.
