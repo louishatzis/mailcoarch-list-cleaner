@@ -91,11 +91,22 @@ The **Block not-found addresses…** button adds only addresses whose mailbox Re
 When two addresses at the same domain both come back with “domain cannot receive mail”, the page stops checking the rest of that domain and marks them “mailbox not found”, with the reason shown in **Needs your decision**. This saves time and spares the mail servers. Two confirmations are required so that one DNS hiccup can’t condemn a whole domain.
 
 ## Speed settings (step 2)
-- **Parallel checks:** how many addresses are checked at the same time (1 to 10). 8 is a good start. If many results turn into “unknown”, go back to 5, because mail servers may slow down a sender that asks too much at once.
-- **Give up on a slow check after:** 10, 15 or 25 seconds. A slow mail server is then marked “unknown” and the page moves on. Reacher itself cannot be told a timeout per check; its own limit (`RCH__SMTP_TIMEOUT`) is a setting on the server.
+- **Parallel checks:** how many addresses are checked at the same time (1 to 10). 8 is the default. If many results turn into “unknown”, go back to 5, because mail servers may slow down a sender that asks too much at once.
+- **Give up on a slow check after:** 10, 15 or 25 seconds (15 is the default). A slow mail server is then marked “unknown” and the page moves on. Reacher itself cannot be told a timeout per check; its own limit (`RCH__SMTP_TIMEOUT`) is a setting on the server.
 - **Yahoo:** there is no setting for it. Yahoo does not reveal whether a mailbox exists, so its addresses always come back “unknown” (tested with the default, SMTP and API methods on a real Reacher server: all the same). They are included when “Include unknown” is ticked.
-- **Skip the rest of a catch-all domain:** off by default. When two addresses on the same domain show that the server accepts every address, the other addresses of that domain are marked “risky” without being checked. This is faster, but those addresses are never confirmed one by one.
-- **Always on, no setting:** the Gravatar lookup is switched off (not needed), the first two addresses of every domain are checked first, and the checks are spread across different domains instead of going through the file in order.
+- **Catch-all domains:** every address is checked, and nobody is dropped because of another address on the same domain. Reacher reports when a server accepts every address; such addresses cannot be confirmed, so they are treated like “unknown” (included when “Include unknown” is ticked). The page lists the catch-all domains it found under the statistics.
+- **Always on, no setting:** the Gravatar lookup is switched off (not needed), the checks are spread across different domains instead of going through the file in order.
 - While it runs, the page shows the speed (checks per minute) and a rough time left. Under the statistics it lists your most common domains, which tells you how much the domain shortcuts can save.
 
 How long it takes is roughly: number of addresses × average seconds per check ÷ parallel checks. For example, 2,000 addresses at 5 seconds each with 8 in parallel is about 21 minutes. Read the real speed from the page after the first minute.
+
+## Domain rules (step 3)
+Under the Result options there are two boxes, one domain per line: **Always include these domains** and **Always exclude these domains**. Use them when you know a company or provider. Rules win over what the page learned, but never over your own choice for a single address (that always wins), and a mailbox that was found not to exist is never included. Excluded addresses show the reason “excluded by your domain rule” in **Needs your decision**.
+
+The wording next to each option on the page (Include “unknown”, Include “risky”, company addresses, confirmation email, and “Don’t check mailboxes”) explains what the option does and what we recommend, so people can decide without reading this file.
+
+## Checks that get no answer
+If a check times out or the Reacher server cannot be reached, the address is **not** counted as checked. It shows under “no answer, will be retried”, it counts as “not checked yet” in the result, and no “verified” tag is written for it in Mailcoach. Press **Check with Reacher** again and only those addresses are tried once more. The reason shown for such an address says what happened, for example “timed out” or “could not reach Reacher (ETIMEDOUT)”.
+
+## Skipping domains in the mailbox check
+In step 2, the box **Don’t mailbox-check these domains** takes one domain per line. Their addresses are not sent to Reacher and are marked “unknown” (included when “Include unknown” is ticked). They get the tag `hygiene-unknown` but no “verified” tag, because they were not verified. Use it for providers that never give a real answer, such as Yahoo and Hotmail, or for a provider that is slowing your Reacher server down, such as Gmail when it starts to throttle the server.

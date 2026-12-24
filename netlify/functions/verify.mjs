@@ -17,7 +17,7 @@ export default async (req) => {
     const ask = (body) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
     let res = await ask({ to_email: email, ...extra });
     if (res.status === 400 || res.status === 422) res = await ask({ to_email: email });
-    if (!res.ok) return json({ configured: true, reach: 'unknown', why: `reacher answered ${res.status}` });
+    if (!res.ok) return json({ configured: true, reach: 'unknown', failed: true, why: `reacher answered ${res.status}` });
     const j = await res.json(); const smtp = j.smtp || {}, misc = j.misc || {}, why = [];
     if (misc.is_disposable) why.push('disposable');
     if (misc.is_role_account) why.push('role account');
@@ -25,9 +25,10 @@ export default async (req) => {
     if (smtp.has_full_inbox) why.push('full inbox');
     if (smtp.is_disabled) why.push('mailbox disabled');
     if (j.mx && j.mx.accepts_mail === false) why.push('domain cannot receive mail');
-    const reach = ['safe', 'risky', 'invalid', 'unknown'].includes(j.is_reachable) ? j.is_reachable : 'unknown';
+    let reach = ['safe', 'risky', 'invalid', 'unknown'].includes(j.is_reachable) ? j.is_reachable : 'unknown';
+    if (reach === 'risky' && smtp.is_catch_all && !smtp.has_full_inbox) reach = 'unknown';   // a catch-all server cannot confirm a mailbox, the same as Gmail or Yahoo
     return json({ configured: true, reach, why: why.join(', '), catchAll: Boolean(smtp.is_catch_all), deadDomain: reach === 'invalid' && Boolean(j.mx) && j.mx.accepts_mail === false });
   } catch (e) {
-    return json({ configured: true, reach: 'unknown', why: e.name === 'AbortError' ? 'timed out' : 'could not reach Reacher' });
+    return json({ configured: true, reach: 'unknown', failed: true, why: e.name === 'AbortError' ? 'timed out' : `could not reach Reacher (${(e.cause && e.cause.code) || e.name})` });
   } finally { clearTimeout(t); }
 };

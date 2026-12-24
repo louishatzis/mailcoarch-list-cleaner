@@ -9,6 +9,7 @@ main{max-width:980px;margin:0 auto;padding:28px 18px 80px}h1{font-weight:600;mar
 h1:before{content:"L";width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
 .sub{color:var(--mut);margin:0 0 22px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 16px}
 .card h2{margin:0 0 10px;font-size:16px;font-weight:600;color:var(--txt)}label{display:block;color:var(--mut);font-size:13px;margin:8px 0 4px}
+textarea{width:100%;background:#fff;color:var(--txt);border:1px solid var(--field);border-radius:8px;padding:8px 11px;font:inherit}
 input,select{background:#fff;color:var(--txt);border:1px solid var(--field);border-radius:8px;padding:8px 11px;font:inherit;min-width:220px}
 input:focus,select:focus{outline:2px solid #c9ceF5;border-color:var(--acc)}
 input[type=checkbox],input[type=radio]{min-width:0;margin-right:8px;accent-color:var(--acc)}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
@@ -30,7 +31,9 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
 .why{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#eef0f6;color:#4a5168}
 .st{display:inline-block;font-size:12px;padding:2px 10px;border-radius:99px;background:#fff;border:1px solid var(--field);color:var(--mut)}
 .st.i{background:#dff5e8;border-color:#dff5e8;color:var(--ok)}.st.x{background:#fde4e4;border-color:#fde4e4;color:var(--bad)}
-.fixtxt{color:var(--acc)}</style></head><body><main>
+.fixtxt{color:var(--acc)}
+.opt{display:flex;gap:10px;align-items:flex-start;color:var(--txt);margin:12px 0;font-size:14px;cursor:pointer}.opt input{margin-top:4px}.opt b{display:block;font-weight:600}.opt small{display:block;color:var(--mut);font-size:13px;line-height:1.45;margin-top:2px}.opt em{font-style:normal;color:var(--acc);font-weight:500}
+.help{color:var(--mut);font-size:12px;margin:4px 0 0;max-width:260px}</style></head><body><main>
 <h1>List cleaner</h1><p class="sub">Check the addresses of a Mailcoach list or a CSV file, and mark the good ones. Nothing is sent, unsubscribed or deleted. It adds tags, and only blocks addresses after you confirm.</p>
 
 <section class="card" id="login"><h2>Sign in</h2><div class="row"><div><label>Password</label><input id="pw" type="password" autocomplete="current-password"><label style="margin-top:6px"><input type="checkbox" id="showpw">Show password</label></div><button id="go">Sign in</button></div><p class="msg err" id="loginErr"></p></section>
@@ -50,18 +53,22 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
 <p class="msg" id="prevInfo"></p><div style="overflow-x:auto"><table id="prevTable"></table></div>
 <div class="row" style="margin-top:12px"><button class="ghost" id="prevBack">Back to columns</button><button id="prevOk">Looks right, continue</button></div></section>
 
-<section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div><p class="msg" id="topDom"></p>
-<div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option>3</option><option selected>5</option><option>8</option><option>10</option></select></div>
-<div><label>Give up on a slow check after</label><select id="giveup"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="25" selected>25 seconds</option></select></div><button id="run">Check with Reacher</button><button class="ghost" id="stop" disabled>Pause</button></div>
+<section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div><p class="msg" id="topDom"></p><p class="msg" id="catchDom"></p>
+<div class="row"><div><label for="conc">Parallel checks</label><select id="conc"><option>1</option><option>3</option><option>5</option><option selected>8</option><option>10</option></select><p class="help">How many addresses are checked at the same time. 8 is a good choice. If many results come back “unknown”, lower it to 5.</p></div>
+<div><label for="giveup">Give up on a slow check after</label><select id="giveup"><option value="10">10 seconds</option><option value="15" selected>15 seconds</option><option value="25">25 seconds</option></select><p class="help">How long to wait for one address. A server slower than this is marked “unknown” and the page moves on. 15 seconds is a good choice.</p></div><button id="run">Check with Reacher</button><button class="ghost" id="stop" disabled>Pause</button></div>
+<div style="margin-top:10px"><label for="skipDom">Don’t mailbox-check these domains (one per line)</label><textarea id="skipDom" rows="3" placeholder="gmail.com"></textarea><p class="help" style="max-width:none">Their addresses are not sent to Reacher and are marked “unknown”. Use it for providers that never give a real answer (Yahoo, Hotmail) or that slow your server down.</p></div>
 <div class="bar"><i id="prog"></i></div><p class="msg" id="runMsg"></p>
-<label><input type="checkbox" id="skipCatch">If a domain accepts every address (catch-all), skip its other addresses and mark them “risky”</label>
-<p class="msg" id="reachNote"></p><label id="skipRow" class="hide"><input type="checkbox" id="skipReach">Skip the mailbox check and use only the local checks</label></section>
+<p class="msg" id="reachNote"></p><label id="skipRow" class="opt hide"><input type="checkbox" id="skipReach"><span><b>Don’t check mailboxes. Only check the format, typos and duplicates.</b><small>Tick this only if you have no Reacher server, or want a quick result without it. Without the mailbox check you will not find out which addresses don’t exist, so more emails will bounce. <em>Recommended: leave unticked.</em></small></span></label></section>
 
 <section class="card hide" id="s3"><h2>3. Result</h2>
-<label><input type="checkbox" id="oUnknown" checked>Include “unknown” (Gmail, Microsoft and others don’t reveal if a mailbox exists)</label>
-<label><input type="checkbox" id="oRisky">Include “risky” (catch-all domains, full inboxes)</label>
-<label><input type="checkbox" id="oRole">Include role addresses (info@, sales@ …)</label>
-<label class="hide" id="confRow"><input type="checkbox" id="skipConf">These people already agreed to receive emails: don’t send them a confirmation email (leave off if you don’t use double opt-in)</label>
+<p class="msg"><b>Choose who goes on your send list.</b> Every address has a result from the check. Tick a box to include that group. Anything you leave unticked goes to “Needs your decision” below, where you can still include people one by one.</p>
+<label class="opt"><input type="checkbox" id="oUnknown" checked><span><b>Include “unknown”: we could not confirm these addresses.</b><small>The mail server did not say whether the mailbox exists. This is normal for Yahoo, Hotmail, catch-all companies and slow servers. These are usually real people. A few may bounce. <em>Recommended: tick.</em></small></span></label>
+<label class="opt"><input type="checkbox" id="oRisky"><span><b>Include “risky”: the mailbox exists, but there is a warning sign.</b><small>For example a full inbox. These are the most likely to bounce. <em>Recommended: leave unticked for the first send.</em></small></span></label>
+<label class="opt"><input type="checkbox" id="oRole"><span><b>Include company addresses such as info@ and sales@.</b><small>These are shared inboxes, not a named person. They are real, but more likely to mark a mass email as spam. <em>Your choice: tick if you want companies to receive the message.</em></small></span></label>
+<label class="opt hide" id="confRow"><input type="checkbox" id="skipConf"><span><b>Don’t send them a confirmation email.</b><small>Tick only if these people already agreed to receive your emails. Leave unticked if your Mailcoach list uses double opt-in.</small></span></label>
+<p class="msg"><b>Never included:</b> addresses whose mailbox does not exist, invalid addresses, duplicates, and anyone who already unsubscribed or is on the suppression list.</p>
+<div class="row" style="margin:10px 0"><div style="flex:1;min-width:240px"><label for="domInc">Always include these domains (one per line)</label><textarea id="domInc" rows="3" placeholder="acme.gr"></textarea></div><div style="flex:1;min-width:240px"><label for="domExc">Always exclude these domains (one per line)</label><textarea id="domExc" rows="3" placeholder="example.com"></textarea></div></div>
+<p class="msg">Your own choice for a single address always wins over a domain rule. A mailbox that was found not to exist is never included.</p>
 <div class="stats" id="planStats"></div>
 <div class="row"><button class="ghost" id="csvAll">Download full report (CSV)</button><button class="ghost" id="csvReview">Download review list (CSV)</button><button id="apply">Add tags in Mailcoach…</button><button id="addNew" class="hide">Add to Mailcoach…</button><button class="ghost" id="suppress">Block not-found addresses…</button></div>
 <p class="msg" id="applyMsg"></p><div class="bar"><i id="prog2"></i></div></section>

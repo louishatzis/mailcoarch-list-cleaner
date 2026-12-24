@@ -1,4 +1,4 @@
-import { analyse, plan, groupOf, toCsv, applyPrior, tagsFor, suppressible, parseCsv, inspectCsv, buildSubscribers } from './logic.js';
+import { analyse, plan, groupOf, parseDomains, isFailed, toCsv, applyPrior, tagsFor, suppressible, parseCsv, inspectCsv, buildSubscribers } from './logic.js';
 const $ = (id) => document.getElementById(id);
 let pw = sessionStorage.getItem('pw') || '', items = [], listName = '', reacherOn = true, reacherServer = true, stopFlag = false;
 
@@ -9,7 +9,7 @@ async function api(path, opts = {}) {
   return j;
 }
 const show = (id, on = true) => $(id).classList.toggle('hide', !on);
-const opts = () => ({ reacher: reacherOn, includeUnknown: $('oUnknown').checked, includeRisky: $('oRisky').checked, includeRole: $('oRole').checked, shuffle: false, batches: 1 });
+const opts = () => ({ domInclude: parseDomains($('domInc').value), domExclude: parseDomains($('domExc').value), reacher: reacherOn, includeUnknown: $('oUnknown').checked, includeRisky: $('oRisky').checked, includeRole: $('oRole').checked, shuffle: false, batches: 1 });
 
 function applyReacher() {
   reacherOn = reacherServer && !$('skipReach').checked;
@@ -71,7 +71,7 @@ $('load').onclick = async () => {
     } else {
     do { const j = await api(`/api/subscribers?${cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + uuid}`); all = all.concat(j.subscribers); cursor = j.next || ''; $('loadMsg').textContent = `Loaded ${all.length}…`; } while (cursor);
     picked.clear(); existingSet = blockedSet = null; items = analyse(all); const cached = JSON.parse(sessionStorage.getItem('cache:' + uuid) || '{}');
-    for (const it of items) if (cached[it.email_clean]) Object.assign(it, cached[it.email_clean]);
+    for (const it of items) if (cached[it.email_clean]) { Object.assign(it, cached[it.email_clean]); it.failed = Boolean(it.reach) && isFailed(it.why); }
     const reused = applyPrior(items, +$('fresh').value);
     window.__uuid = uuid;
     $('loadMsg').textContent = `${all.length} subscribed contacts loaded from “${listName}”.` + (reused ? ` ${reused} were checked recently and will be skipped.` : ''); show('s2'); show('s3'); render(); }
@@ -83,17 +83,19 @@ function stat(n, label, cls = '') { return `<div class="stat ${cls}"><b>${n}</b>
 function render() {
   { const n = {}; for (const i of items) { if (i.hard || !i.email_clean) continue; const d = i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1); n[d] = (n[d] || 0) + 1; }
     const top = Object.entries(n).sort((x, y) => y[1] - x[1]).slice(0, 8); $('topDom').textContent = top.length ? `Most common domains: ${top.map(([d, k]) => `${d} ${k}`).join(', ')}. ${Object.keys(n).length} domains in total.` : ''; }
-  const o = opts(), c = (f) => items.filter(f).length; const checked = c((i) => i.reach);
+  { const n = {}; for (const i of items) if (i.catchAll) { const d = i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1); n[d] = (n[d] || 0) + 1; }
+    const e = Object.entries(n).sort((x, y) => y[1] - x[1]); $('catchDom').textContent = e.length ? `Catch-all domains found (the server accepts every address, so a mailbox cannot be confirmed): ${e.slice(0, 12).map(([d, k]) => `${d} ${k}`).join(', ')}${e.length > 12 ? `, and ${e.length - 12} more` : ''}. These addresses are treated like “unknown”.` : ''; }
+  const o = opts(), c = (f) => items.filter(f).length; const failedN = c((i) => i.failed), checked = c((i) => i.reach && !i.failed);
   $('stats').innerHTML = stat(items.length, 'contacts') + stat(c((i) => i.hard === 'invalid format'), 'invalid format', 'bad') + stat(c((i) => i.hard === 'duplicate'), 'duplicates', 'bad') +
     stat(c((i) => i.suggestion), 'possible typos', 'warn') + stat(c((i) => i.role), 'role addresses', 'warn') + stat(checked, 'checked with Reacher', 'ok') +
-    stat(c((i) => i.reach === 'invalid'), 'mailbox not found', 'bad');
+    stat(c((i) => i.reach === 'invalid'), 'mailbox not found', 'bad') + (failedN ? stat(failedN, 'no answer, will be retried', 'warn') : '');
   const p = plan(items, { ...o, shuffle: false });
   $('planStats').innerHTML = stat(p.batches[0].length, 'ready to use', 'ok') + stat(p.review.length, 'to review', 'warn') + stat(p.exclude.length, 'excluded', 'bad') + (p.unchecked.length ? stat(p.unchecked.length, 'not checked yet', 'warn') : '');
   renderReview(o);
 }
 let picked = new Set(), existingSet = null, blockedSet = null;
 const natural = (it, o) => groupOf({ ...it, decision: '' }, o);
-const why = (it) => it.hard || reason(it) || (it.fixed ? 'typo fixed by you' : 'chosen by you');
+const why = (it) => it.hard || (!it.decision && parseDomains($('domExc').value).has(it.email_clean.slice(it.email_clean.lastIndexOf('@') + 1)) && 'excluded by your domain rule') || reason(it) || (it.fixed ? 'typo fixed by you' : 'chosen by you');
 function reviewRows(o) { return items.map((it, k) => ({ it, k })).filter(({ it }) => ['review', 'exclude'].includes(natural(it, o)) || it.decision); }
 function renderReview(o) {
   const all = reviewRows(o); show('s4', all.length > 0); if (!all.length) return;
@@ -142,6 +144,7 @@ $('actGo').onclick = () => {
   if (a === 'exclude' && ks.length > 20 && !confirm(`Exclude ${ks.length} addresses?`)) return;
   m.textContent = ''; ks.forEach((k) => picked.delete(k)); $('actSel').value = ''; decide(ks, a);
 };
+$('domInc').oninput = $('domExc').oninput = () => render();
 $('revFilter').onchange = () => renderReview(opts()); $('revSearch').oninput = () => renderReview(opts());
 const esc = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const reason = (i) => (i.reach === 'invalid' ? 'mailbox not found' : [i.role ? 'role address' : '', i.suggestion ? 'possible typo' : '', i.why].filter(Boolean).join(', ') || i.reach);
@@ -149,28 +152,28 @@ const reason = (i) => (i.reach === 'invalid' ? 'mailbox not found' : [i.role ? '
 
 $('stop').onclick = () => { stopFlag = true; };
 $('run').onclick = async () => {
-  let todo = items.filter((i) => !i.hard && !i.reach); if (!todo.length) { $('runMsg').textContent = 'Everything is already checked.'; return; }
+  { const sk = parseDomains($('skipDom').value); if (sk.size) for (const i of items) if (!i.hard && (!i.reach || i.failed) && sk.has(i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1))) { i.reach = 'unknown'; i.why = 'not mailbox-checked (you chose to skip this domain)'; i.failed = false; i.skipped = true; } }
+  let todo = items.filter((i) => !i.hard && (!i.reach || i.failed)); if (!todo.length) { $('runMsg').textContent = 'Everything is already checked.'; return; }
   stopFlag = false; $('run').disabled = true; $('stop').disabled = false; let done = 0, idx = 0; const total = todo.length; const cacheKey = 'cache:' + window.__uuid;
   const cache = JSON.parse(sessionStorage.getItem(cacheKey) || '{}'); let firstErr = '', skipped = 0;
-  const dom = (i) => i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1), deadVotes = {}, deadDomains = new Set(), catchVotes = {}, catchDomains = new Set(), counts = {}, probes = [], others = [];
+  const dom = (i) => i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1), deadVotes = {}, deadDomains = new Set(), counts = {}, probes = [], others = [];
   for (const i of todo) { const d = dom(i); counts[d] = (counts[d] || 0) + 1; (counts[d] <= 2 ? probes : others).push(i); }
   const spread = (list) => { const g = {}; for (const i of list) (g[dom(i)] = g[dom(i)] || []).push(i); const q = Object.values(g), out = []; for (let n = 0; q.some((x) => x.length > n); n++) for (const x of q) if (x[n]) out.push(x[n]); return out; };
   todo = [...spread(probes), ...spread(others)]; const t0 = Date.now();
+  const failedNow = () => todo.filter((i) => i.failed).length;
   async function worker() { while (!stopFlag && idx < todo.length) { const it = todo[idx++];
       if (deadDomains.has(dom(it))) { it.reach = 'invalid'; it.why = 'domain cannot receive mail (found on other addresses of this domain, not checked)'; cache[it.email_clean] = { reach: it.reach, why: it.why }; skipped++; done++; $('prog').style.width = (100 * done) / total + '%'; continue; }
-      if (catchDomains.has(dom(it))) { it.reach = 'risky'; it.why = 'catch-all domain (found on other addresses of this domain, not checked)'; cache[it.email_clean] = { reach: it.reach, why: it.why }; skipped++; done++; $('prog').style.width = (100 * done) / total + '%'; continue; }
       try { const r = await api('/api/verify', { method: 'POST', body: JSON.stringify({ email: it.email_clean, timeout: +$('giveup').value }) });
         if (r.configured === false) { reacherOn = false; stopFlag = true; reacherServer = false; applyReacher(); firstErr = 'Reacher is not set up on the server (REACHER_URL). Local checks only.'; break; }
-        it.reach = r.reach; it.why = r.why || ''; cache[it.email_clean] = { reach: it.reach, why: it.why };
-        if (r.deadDomain && (deadVotes[dom(it)] = (deadVotes[dom(it)] || 0) + 1) >= 2) deadDomains.add(dom(it));
-        if ($('skipCatch').checked && r.catchAll && (catchVotes[dom(it)] = (catchVotes[dom(it)] || 0) + 1) >= 2) catchDomains.add(dom(it)); }
-      catch (e) { if (e.status === 401) { stopFlag = true; firstErr = 'Signed out. Reload and sign in again.'; break; } it.reach = 'unknown'; it.why = 'check failed'; }
+        it.reach = r.reach; it.why = r.why || ''; it.catchAll = Boolean(r.catchAll); it.failed = Boolean(r.failed); cache[it.email_clean] = { reach: it.reach, why: it.why, catchAll: it.catchAll, failed: it.failed };
+        if (r.deadDomain && (deadVotes[dom(it)] = (deadVotes[dom(it)] || 0) + 1) >= 2) deadDomains.add(dom(it)); }
+      catch (e) { if (e.status === 401) { stopFlag = true; firstErr = 'Signed out. Reload and sign in again.'; break; } it.reach = 'unknown'; it.why = 'check failed'; it.failed = true; }
       done++; $('prog').style.width = (100 * done) / total + '%'; { const mins = (Date.now() - t0) / 60000, rate = mins > 0.15 ? Math.round(done / mins) : 0, left = rate ? Math.max(1, Math.ceil((total - done) / rate)) : 0;
         $('runMsg').textContent = `${done} of ${total} checked` + (rate ? `, about ${rate} per minute, roughly ${left} min left` : ''); }
       if (done % 10 === 0) { sessionStorage.setItem(cacheKey, JSON.stringify(cache)); render(); } } }
   await Promise.all(Array.from({ length: +$('conc').value }, worker));
   sessionStorage.setItem(cacheKey, JSON.stringify(cache)); render();
-  $('runMsg').textContent = firstErr || (stopFlag ? `Paused at ${done} of ${total}. Press check again to continue.` : `Done. ${done - skipped} checked${skipped ? `, ${skipped} skipped without checking (their domain cannot receive mail, or accepts every address)` : ''}.`);
+  $('runMsg').textContent = firstErr || (stopFlag ? `Paused at ${done} of ${total}. Press check again to continue.` : `Done. ${done - skipped - failedNow()} checked${failedNow() ? `, ${failedNow()} got no answer (press Check again to retry them)` : ''}${skipped ? `, ${skipped} skipped because their domain cannot receive mail` : ''}.`);
   $('run').disabled = false; $('stop').disabled = true;
 };
 

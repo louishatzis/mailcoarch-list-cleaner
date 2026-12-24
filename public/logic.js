@@ -31,13 +31,18 @@ export function analyse(subscribers) {
 }
 
 // Which pile does one item belong to right now?  send | review | exclude | unchecked
+const domainOf = (it) => { const e = it.email_clean || it.email || ''; return e.slice(e.lastIndexOf('@') + 1).toLowerCase(); };
+export const parseDomains = (text) => new Set(String(text || '').split(/[\s,;]+/).map((d) => d.trim().toLowerCase().replace(/^@/, '').replace(/^www\./, '')).filter(Boolean));
+export const isFailed = (why) => why === 'timed out' || why === 'check failed' || String(why || '').startsWith('could not reach Reacher') || String(why || '').startsWith('reacher answered');
 export function groupOf(it, opts) {
   if (it.hard) return 'exclude';
   if (it.decision === 'exclude') return 'exclude';
   if (it.decision === 'include' && it.reach !== 'invalid') return 'send';   // the person chose this address by hand
+  if (opts.domExclude && opts.domExclude.has(domainOf(it))) return 'exclude';   // the person excluded this whole domain
   if (it.suggestion) return 'review';
   if (it.reach === 'invalid') return 'exclude';
-  if (opts.reacher && !it.reach) return 'unchecked';
+  if (opts.reacher && (!it.reach || it.failed)) return 'unchecked';
+  if (opts.domInclude && opts.domInclude.has(domainOf(it))) return 'send';   // the person included this whole domain
   if (it.role && !opts.includeRole) return 'review';
   if (it.reach === 'risky') return opts.includeRisky ? 'send' : 'review';
   if (it.reach === 'unknown') return opts.includeUnknown ? 'send' : 'review';
@@ -85,6 +90,8 @@ export const HY_ALL = [...Object.values(HY), 'hygiene-review', 'hygiene-exclude'
 export function tagsFor(it, group, now = new Date()) {
   const add = []; let outcome = '';
   if (it.hard === 'invalid format' || it.hard === 'disposable address') outcome = HY.invalid;
+  else if (it.failed) outcome = '';
+  else if (it.skipped) outcome = HY.unknown;                 // you chose not to mailbox-check this domain: not “verified”                          // the check did not get an answer: record nothing
   else if (it.reach) { outcome = HY[it.reach]; if (!it.prior) add.push(verifiedTag(now)); }
   else if (group === 'send') outcome = 'hygiene-ok';          // passed the local checks (no mailbox check was done)
   if (group === 'review') add.push('hygiene-review');
