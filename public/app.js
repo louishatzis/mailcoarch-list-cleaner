@@ -53,7 +53,7 @@ function mapNote() {
 $('hasHeader').onchange = renderMap;
 document.querySelectorAll('input[name=mode]').forEach((r) => (r.onchange = () => {
   mode = r.value; const csv = mode === 'csv'; if (!csv) { show('map', false); show('prev', false); }
-  show('csvBox', csv); show('addNew', csv); show('confRow', csv); show('apply', !csv); show('suppress', !csv);
+  show('csvBox', csv); show('addNew', csv); show('apply', !csv); show('suppress', !csv);
   $('listLabel').textContent = csv ? 'Add the cleaned addresses to this Mailcoach list' : 'Mailcoach list';
   $('load').textContent = csv ? 'Read CSV' : 'Load subscribers'; $('fresh').parentElement.classList.toggle('hide', csv);
 }));
@@ -223,12 +223,12 @@ $('addNew').onclick = () => {
   addJobs = p.batches[0].map((i) => ({ it: i, tags: [...new Set([...tagsFor(i, 'send').add, ...(i.csvTags || [])])] }));
   const extra = new Set(addJobs.flatMap((j) => j.it.csvTags || []));
   if (!addJobs.length) { $('applyMsg').textContent = 'Nothing to add.'; return; }
-  $('dlg3Body').innerHTML = `<p>Into the list: <b>${esc(listName)}</b></p><p><b>${addJobs.length}</b> addresses will be added.</p><p class="msg">${extra.size ? `Tags from your columns: ${extra.size} different (${[...extra].slice(0, 5).map(esc).join(', ')}${extra.size > 5 ? ', …' : ''}). ` : ''}Not added: ${p.review.length} to review, ${p.exclude.length} excluded.${$('skipConf').checked ? '' : ' If this list uses double opt-in, each person receives a confirmation email.'}</p>`;
+  $('dlg3Body').innerHTML = `<p>Into the list: <b>${esc(listName)}</b></p><p><b>${addJobs.length}</b> addresses will be added.</p><p class="msg">${extra.size ? `Tags from your columns: ${extra.size} different (${[...extra].slice(0, 5).map(esc).join(', ')}${extra.size > 5 ? ', …' : ''}). ` : ''}Not added: ${p.review.length} to review, ${p.exclude.length} excluded. They are added as Subscribed straight away, and no confirmation email is sent.</p>`;
   $('dlg3').showModal();
 };
 $('no3').onclick = () => $('dlg3').close();
 $('yes3').onclick = async () => {
-  $('dlg3').close(); let done = 0, added = 0, skipped = 0, failed = 0, idx = 0; $('addNew').disabled = true; const conf = $('skipConf').checked;
+  $('dlg3').close(); let done = 0, added = 0, skipped = 0, failed = 0, idx = 0; $('addNew').disabled = true; const conf = true;
   async function worker() { while (idx < addJobs.length) { const j = addJobs[idx++];
       try { const r = await api('/api/add', { method: 'POST', body: JSON.stringify({ list: window.__uuid, email: j.it.email_clean, first_name: j.it.first_name, last_name: j.it.last_name, tags: j.tags, skip_confirmation: conf }) }); r.ok ? added++ : skipped++; }
       catch { failed++; }

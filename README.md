@@ -58,7 +58,7 @@ Pressing **Confirm columns** shows a preview of the first 10 rows with the colum
 2. runs the same checks (format, duplicates, typos, disposable, role, Reacher),
 3. after you confirm in a last dialog, adds only the good addresses to the list, each with the result tags (`hygiene-ok`, `verified-YYYY-MM`) plus the tags from your columns.
 
-Nobody is ever re-subscribed: the page checks first, and the add call also asks Mailcoach to refuse existing subscribers. Review and excluded addresses are not added (download them as CSV). If the list uses double opt-in, tick the box that says people already agreed to receive email only if that is true, otherwise they get a confirmation email. If a run is interrupted, run it again: addresses already added are skipped.
+Nobody is ever re-subscribed: the page checks first, and the add call also asks Mailcoach to refuse existing subscribers. Review and excluded addresses are not added (download them as CSV). People added by this page are always added as Subscribed, with no confirmation email, even if the list uses double opt-in. Only add people who agreed to receive your emails. If a run is interrupted, run it again: addresses already added are skipped.
 
 ## Deciding on the doubtful addresses
 Everything that needs a decision is listed in **Needs your decision**, all of it, not just the first rows. You can filter by reason (for example "role address"), search by part of an email, and then:

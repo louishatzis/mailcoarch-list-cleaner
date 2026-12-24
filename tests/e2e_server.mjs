@@ -10,6 +10,7 @@ http.createServer((req,res)=>{ let b=''; req.on('data',c=>b+=c); req.on('end',()
   if(req.headers.authorization!=='Bearer T')return send(401,{});
   if(req.url==='/api/email-lists')return send(200,{data:[{uuid:'11111111-1111-1111-1111-111111111111',name:'Test list',active_subscribers_count:10}],links:{next:null}});
   if(req.url.includes('filter[status]=unconfirmed'))return send(200,{data:[{uuid:'22222222-2222-2222-2222-222222222221',email:'u1@example.gr'},{uuid:'22222222-2222-2222-2222-222222222222',email:'u2@example.gr'}],links:{next:null}});
+  if(req.method==='POST'&&req.url.endsWith('/confirm')){res.writeHead(200);return res.end('');}
   if(req.method==='GET'&&req.url.startsWith('/api/subscribers/22222222-2222-2222-2222-222222222222'))return send(200,{data:{status:'subscribed'}});
   if(req.method==='GET'&&req.url.startsWith('/api/subscribers/2222'))return send(200,{data:{status:'unconfirmed'}});
   if(req.method==='POST'&&req.url.endsWith('/subscribers'))return send(201,{data:{}});

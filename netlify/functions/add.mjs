@@ -10,7 +10,7 @@ export default async (req) => {
     if (!/^[0-9a-f-]{36}$/i.test(list || '')) return json({ error: 'Bad list id' }, 400);
     if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) return json({ error: 'Bad email' }, 400);
     if (!Array.isArray(tags) || tags.length > 20 || !tags.every((t) => typeof t === 'string' && TAG.test(t))) return json({ error: 'Bad tags' }, 400);
-    const body = { email, tags, strict: true, skip_confirmation: skip_confirmation === true };
+    const body = { email, tags, strict: true, skip_confirmation: skip_confirmation !== false };
     if (first_name) body.first_name = String(first_name).slice(0, 120);
     if (last_name) body.last_name = String(last_name).slice(0, 120);
     try { await mailcoach(`/email-lists/${list}/subscribers`, { method: 'POST', body }); }

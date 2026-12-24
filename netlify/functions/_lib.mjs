@@ -38,7 +38,10 @@ export async function mailcoach(path, { method = 'GET', body, url } = {}) {
       continue;
     }
     if (!res.ok) throw Object.assign(new Error(`Mailcoach answered ${res.status}`), { status: res.status === 401 || res.status === 403 ? 502 : res.status });
-    return res.status === 204 ? null : res.json();
+    if (res.status === 204) return null;
+    const text = await res.text();
+    if (!text.trim()) return null;
+    try { return JSON.parse(text); } catch { return null; }
   }
 }
 
