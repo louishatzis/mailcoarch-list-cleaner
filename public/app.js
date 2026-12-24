@@ -273,12 +273,12 @@ async function confLoad() {
   do { const r = await api('/api/confirm?' + (cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + list)); confPeople.push(...r.people); cursor = r.next; $('confMsg').textContent = `Counting… ${confPeople.length}`; } while (cursor);
 }
 async function confRun(people) {
-  let ok = 0, skipped = 0, failed = 0, i = 0, lastErr = '';
+  let ok = 0, skipped = 0, failed = 0, i = 0, lastErr = ''; const skippedList = [];
   const worker = async () => { while (i < people.length && failed < 5) { const p = people[i++];
-    try { const r = await api('/api/confirm', { method: 'POST', body: JSON.stringify({ uuid: p.uuid }) }); r.ok ? ok++ : skipped++; } catch (e) { failed++; lastErr = e.message; }
+    try { const r = await api('/api/confirm', { method: 'POST', body: JSON.stringify({ uuid: p.uuid }) }); if (r.ok) ok++; else { skipped++; if (skippedList.length < 10) skippedList.push(p.email); } } catch (e) { failed++; lastErr = e.message; }
     $('confMsg').textContent = `Confirming… ${ok + skipped + failed} of ${people.length}`; } };
   await Promise.all([worker(), worker(), worker()]);
-  $('confMsg').textContent = `Done. ${ok} confirmed, ${skipped} skipped (not unconfirmed any more), ${failed} failed${failed ? ' (' + lastErr + ')' : ''}.` + (failed >= 5 ? ' Stopped after 5 errors.' : '');
+  $('confMsg').textContent = `Done. ${ok} confirmed, ${skipped} skipped (not unconfirmed any more), ${failed} failed${failed ? ' (' + lastErr + ')' : ''}.` + (failed >= 5 ? ' Stopped after 5 errors.' : '') + (skippedList.length ? ` Skipped, for example: ${skippedList.join(', ')}. Press Count unconfirmed again to see who is still waiting.` : '');
 }
 $('confCount').onclick = async () => {
   $('confMsg').textContent = 'Counting…'; show('confOne', false); show('confAll', false);

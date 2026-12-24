@@ -28,7 +28,8 @@ export default async (req) => {
     const cur = (await mailcoach(`/subscribers/${uuid}`)) || {}; const s = cur.data || cur;
     if (s.status && s.status !== 'unconfirmed') return json({ ok: false, skipped: true, why: `status is ${s.status}` });
     if (s.unsubscribed_at) return json({ ok: false, skipped: true, why: 'unsubscribed' });
-    await mailcoach(`/subscribers/${uuid}/confirm`, { method: 'POST' });
+    try { await mailcoach(`/subscribers/${uuid}/confirm`, { method: 'POST' }); }
+    catch (e) { if (e.status === 422) return json({ ok: false, skipped: true, why: 'Mailcoach refused (422), probably already confirmed' }); throw e; }
     return json({ ok: true });
   } catch (e) { return fail(e); }
 };
