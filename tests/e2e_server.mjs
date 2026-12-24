@@ -17,8 +17,8 @@ http.createServer((req,res)=>{ let b=''; req.on('data',c=>b+=c); req.on('end',()
   send(200,{});
 });}).listen(PORT_MC,'127.0.0.1');
 process.env.APP_PASSWORD='pw';process.env.MAILCOACH_API_URL=`http://127.0.0.1:${PORT_MC}/api`;process.env.MAILCOACH_TOKEN='T';
-process.env.REACHER_URL=`http://127.0.0.1:${PORT_SITE}/fake-reacher`;
-const fns={};for(const n of['lists','subscribers','verify','tag','suppress','suppressions','add'])fns['/api/'+n]=(await import(`../netlify/functions/${n}.mjs`)).default;
+if(!process.env.NO_REACHER)process.env.REACHER_URL=`http://127.0.0.1:${PORT_SITE}/fake-reacher`;
+const fns={};for(const n of['lists','subscribers','verify','tag','suppress','suppressions','add','config'])fns['/api/'+n]=(await import(`../netlify/functions/${n}.mjs`)).default;
 const types={'.html':'text/html','.js':'text/javascript'};
 http.createServer((req,res)=>{ let b=''; req.on('data',c=>b+=c); req.on('end',async()=>{
   const u=new URL(req.url,'http://x');

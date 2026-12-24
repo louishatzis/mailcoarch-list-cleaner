@@ -1,6 +1,6 @@
 import { analyse, plan, groupOf, toCsv, applyPrior, tagsFor, suppressible, parseCsv, inspectCsv, buildSubscribers } from './logic.js';
 const $ = (id) => document.getElementById(id);
-let pw = sessionStorage.getItem('pw') || '', items = [], listName = '', reacherOn = true, stopFlag = false;
+let pw = sessionStorage.getItem('pw') || '', items = [], listName = '', reacherOn = true, reacherServer = true, stopFlag = false;
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { 'x-app-password': pw, 'content-type': 'application/json' } });
@@ -11,10 +11,17 @@ async function api(path, opts = {}) {
 const show = (id, on = true) => $(id).classList.toggle('hide', !on);
 const opts = () => ({ reacher: reacherOn, includeUnknown: $('oUnknown').checked, includeRisky: $('oRisky').checked, includeRole: $('oRole').checked, shuffle: $('oShuffle').checked, batches: +$('nb').value || 2 });
 
+function applyReacher() {
+  reacherOn = reacherServer && !$('skipReach').checked;
+  $('run').disabled = !reacherServer; show('skipRow', reacherServer);
+  $('reachNote').textContent = !reacherServer ? 'No Reacher server is set up (REACHER_URL), so only the local checks are used: format, duplicates, typos, disposable and role addresses. Everything else on this page works.' : $('skipReach').checked ? 'Mailbox check skipped. Only the local checks are used.' : '';
+}
+$('skipReach').onchange = () => { applyReacher(); if (items.length) render(); };
 async function start() {
   try { const { lists } = await api('/api/lists'); sessionStorage.setItem('pw', pw);
     $('lists').innerHTML = lists.map((l) => `<option value="${l.uuid}" data-name="${l.name.replace(/"/g, '&quot;')}">${l.name}${l.count != null ? ` (${l.count})` : ''}</option>`).join('');
-    show('login', false); show('s1'); }
+    try { reacherServer = (await api('/api/config')).reacher; } catch { reacherServer = false; }
+    applyReacher(); show('login', false); show('s1'); }
   catch (e) { $('loginErr').textContent = e.status === 401 ? 'Wrong password.' : e.message; show('login'); }
 }
 $('go').onclick = () => { pw = $('pw').value.trim(); start(); };
@@ -95,7 +102,7 @@ $('run').onclick = async () => {
   const cache = JSON.parse(sessionStorage.getItem(cacheKey) || '{}'); let firstErr = '';
   async function worker() { while (!stopFlag && idx < todo.length) { const it = todo[idx++];
       try { const r = await api('/api/verify', { method: 'POST', body: JSON.stringify({ email: it.email_clean }) });
-        if (r.configured === false) { reacherOn = false; stopFlag = true; firstErr = 'Reacher is not set up on the server (REACHER_URL). Local checks only.'; break; }
+        if (r.configured === false) { reacherOn = false; stopFlag = true; reacherServer = false; applyReacher(); firstErr = 'Reacher is not set up on the server (REACHER_URL). Local checks only.'; break; }
         it.reach = r.reach; it.why = r.why || ''; cache[it.email_clean] = { reach: it.reach, why: it.why }; }
       catch (e) { if (e.status === 401) { stopFlag = true; firstErr = 'Signed out. Reload and sign in again.'; break; } it.reach = 'unknown'; it.why = 'check failed'; }
       done++; $('prog').style.width = (100 * done) / total + '%'; $('runMsg').textContent = `${done} of ${total} checked`;

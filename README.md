@@ -9,6 +9,9 @@ It never sends email, unsubscribes or deletes anyone. The only thing it writes t
 2. **A Reacher server** (see below). Optional: without it the page still does the local checks.
 3. A Netlify account.
 
+## Without Reacher
+If `REACHER_URL` isn't set, the page notices, switches the mailbox check off and uses only the local checks, so addresses go straight into batches. You can also tick "Skip the mailbox check" when Reacher is set up.
+
 ## Reacher: it can't run on Netlify
 Netlify blocks outbound port 25, which mailbox checks need. Run Reacher on a small server where port 25 is open:
 

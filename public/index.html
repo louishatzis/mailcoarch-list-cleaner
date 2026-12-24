@@ -41,7 +41,8 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div>
 <div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option selected>3</option><option>5</option></select></div>
 <button id="run">Check with Reacher</button><button class="ghost" id="stop" disabled>Pause</button></div>
-<div class="bar"><i id="prog"></i></div><p class="msg" id="runMsg"></p></section>
+<div class="bar"><i id="prog"></i></div><p class="msg" id="runMsg"></p>
+<p class="msg" id="reachNote"></p><label id="skipRow" class="hide"><input type="checkbox" id="skipReach">Skip the mailbox check and use only the local checks</label></section>
 
 <section class="card hide" id="s3"><h2>3. Plan the batches</h2>
 <div class="row"><div><label>Number of batches</label><input id="nb" type="number" min="1" max="10" value="2" style="min-width:90px"></div>
