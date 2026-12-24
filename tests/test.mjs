@@ -67,13 +67,16 @@ assert.equal(applyPrior([A,B,C,D,E],3,NOW),2);                      // A (1 mont
 assert.equal(A.reach,'safe'); assert.equal(A.prior,true); assert.equal(D.reach,'invalid'); assert.equal(B.reach,''); assert.equal(E.reach,'');
 assert.equal(applyPrior([mk('z@x.gr',['verified-2026-11','hygiene-ok'])],0,NOW),0);   // "never skip"
 assert.equal(verifiedTag(NOW),'verified-2026-12');
-// new result: adds batch + outcome + verified, removes the stale outcome
-let t = tagsFor(mk('n@x.gr',['hygiene-risky'],{reach:'safe'}),'clean-batch-1',NOW);
-assert.deepEqual(t.add,['clean-batch-1','verified-2026-12','hygiene-ok']); assert.deepEqual(t.remove,['hygiene-risky']);
+// new result: adds verified + outcome, removes the stale outcome
+let t = tagsFor(mk('n@x.gr',['hygiene-risky','vip'],{reach:'safe'}),'send',NOW);
+assert.deepEqual(t.add,['verified-2026-12','hygiene-ok']); assert.deepEqual(t.remove,['hygiene-risky']);
 // reused result: no new verified tag, nothing to remove
-t = tagsFor(A,'clean-batch-1',NOW); assert.deepEqual(t.add,['clean-batch-1','hygiene-ok']); assert.deepEqual(t.remove,[]);
-// local-only problem
-t = tagsFor(mk('bad',[],{hard:'invalid format'}),'clean-exclude',NOW); assert.deepEqual(t.add,['clean-exclude','hygiene-invalid']);
+t = tagsFor(A,'send',NOW); assert.deepEqual(t.add,['hygiene-ok']); assert.deepEqual(t.remove,[]);
+// local checks only (no Reacher): ready contacts still get a tag
+t = tagsFor(mk('l@x.gr',[],{}),'send',NOW); assert.deepEqual(t.add,['hygiene-ok']);
+t = tagsFor(mk('r@x.gr',['hygiene-ok'],{}),'review',NOW); assert.deepEqual(t.add,['hygiene-review']); assert.deepEqual(t.remove,['hygiene-ok']);
+t = tagsFor(mk('bad',[],{hard:'invalid format'}),'exclude',NOW); assert.deepEqual(t.add,['hygiene-exclude','hygiene-invalid']);
+t = tagsFor(mk('g@x.gr',[],{reach:'invalid'}),'exclude',NOW); assert.deepEqual(t.add,['verified-2026-12','hygiene-exclude','hygiene-invalid']);
 // suppression eligibility: only "mailbox not found", never typos, format problems, risky or unknown
 assert.equal(suppressible(mk('a@b.gr',[],{reach:'invalid'})),true);
 assert.equal(suppressible(mk('a@gmial.com',[],{reach:'invalid',suggestion:'a@gmail.com'})),false);

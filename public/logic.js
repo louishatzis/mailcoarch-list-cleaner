@@ -78,13 +78,17 @@ export function applyPrior(items, months, now = new Date()) {
   return n;
 }
 
-// Tags to add and to remove for one contact when results are written back.
-export function tagsFor(it, groupTag, now = new Date()) {
-  const add = [groupTag]; let outcome = '';
+// Tags to add and to remove for one contact when results are written back. group: send | review | exclude
+export const HY_ALL = [...Object.values(HY), 'hygiene-review', 'hygiene-exclude'];
+export function tagsFor(it, group, now = new Date()) {
+  const add = []; let outcome = '';
   if (it.hard === 'invalid format' || it.hard === 'disposable address') outcome = HY.invalid;
   else if (it.reach) { outcome = HY[it.reach]; if (!it.prior) add.push(verifiedTag(now)); }
+  else if (group === 'send') outcome = 'hygiene-ok';          // passed the local checks (no mailbox check was done)
+  if (group === 'review') add.push('hygiene-review');
+  if (group === 'exclude') add.push('hygiene-exclude');
   if (outcome) add.push(outcome);
-  const remove = (it.tags || []).filter((t) => Object.values(HY).includes(t) && t !== outcome);
+  const remove = (it.tags || []).filter((t) => HY_ALL.includes(t) && !add.includes(t));
   return { add, remove };
 }
 

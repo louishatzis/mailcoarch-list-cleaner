@@ -9,7 +9,7 @@ async function api(path, opts = {}) {
   return j;
 }
 const show = (id, on = true) => $(id).classList.toggle('hide', !on);
-const opts = () => ({ reacher: reacherOn, includeUnknown: $('oUnknown').checked, includeRisky: $('oRisky').checked, includeRole: $('oRole').checked, shuffle: $('oShuffle').checked, batches: +$('nb').value || 2 });
+const opts = () => ({ reacher: reacherOn, includeUnknown: $('oUnknown').checked, includeRisky: $('oRisky').checked, includeRole: $('oRole').checked, shuffle: false, batches: 1 });
 
 function applyReacher() {
   reacherOn = reacherServer && !$('skipReach').checked;
@@ -73,7 +73,7 @@ $('load').onclick = async () => {
     items = analyse(all); const cached = JSON.parse(sessionStorage.getItem('cache:' + uuid) || '{}');
     for (const it of items) if (cached[it.email_clean]) Object.assign(it, cached[it.email_clean]);
     const reused = applyPrior(items, +$('fresh').value);
-    window.__uuid = uuid; $('prefix').value = 'clean-' + new Date().toISOString().slice(0, 7);
+    window.__uuid = uuid;
     $('loadMsg').textContent = `${all.length} subscribed contacts loaded from “${listName}”.` + (reused ? ` ${reused} were checked recently and will be skipped.` : ''); show('s2'); show('s3'); render(); }
   } catch (e) { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
   $('load').disabled = false;
@@ -86,14 +86,14 @@ function render() {
     stat(c((i) => i.suggestion), 'possible typos', 'warn') + stat(c((i) => i.role), 'role addresses', 'warn') + stat(checked, 'checked with Reacher', 'ok') +
     stat(c((i) => i.reach === 'invalid'), 'mailbox not found', 'bad');
   const p = plan(items, { ...o, shuffle: false });
-  $('planStats').innerHTML = p.batches.map((b, k) => stat(b.length, `batch ${k + 1}`, 'ok')).join('') + stat(p.review.length, 'to review', 'warn') + stat(p.exclude.length, 'excluded', 'bad') + (p.unchecked.length ? stat(p.unchecked.length, 'not checked yet', 'warn') : '');
+  $('planStats').innerHTML = stat(p.batches[0].length, 'ready to use', 'ok') + stat(p.review.length, 'to review', 'warn') + stat(p.exclude.length, 'excluded', 'bad') + (p.unchecked.length ? stat(p.unchecked.length, 'not checked yet', 'warn') : '');
   const revAll = [...p.review, ...p.exclude.filter((i) => i.hard !== 'duplicate')], rev = revAll.slice(0, 200);
   $('rev').innerHTML = rev.map((i) => `<tr><td>${esc(i.email_clean || i.email)}</td><td>${esc(i.hard || reason(i))}</td><td>${esc(i.suggestion)}</td></tr>`).join('');
   $('revMore').textContent = revAll.length > rev.length ? 'Showing the first 200. Download the CSV for the rest.' : ''; show('s4', rev.length > 0);
 }
 const esc = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const reason = (i) => (i.reach === 'invalid' ? 'mailbox not found' : [i.role ? 'role address' : '', i.suggestion ? 'possible typo' : '', i.why].filter(Boolean).join(', ') || i.reach);
-['oUnknown', 'oRisky', 'oRole', 'nb'].forEach((id) => ($(id).onchange = render));
+['oUnknown', 'oRisky', 'oRole'].forEach((id) => ($(id).onchange = render));
 
 $('stop').onclick = () => { stopFlag = true; };
 $('run').onclick = async () => {
@@ -121,16 +121,14 @@ $('csvReview').onclick = () => { const o = opts(); download('list-review.csv', t
 
 let pending = null;
 $('apply').onclick = () => {
-  const o = opts(), p = plan(items, o), pre = ($('prefix').value || 'clean').trim().replace(/[^\w .:-]/g, '-');
-  const reused = items.filter((i) => (i.tags || []).some((t) => t.startsWith(pre + '-batch-'))).length;
-  if (reused && !confirm(`${reused} contacts already carry a “${pre}-batch-…” tag. Using the same name again can put someone in two batches. Pick a new tag name, or press OK to continue anyway.`)) return;
+  const o = opts(), p = plan(items, o);
   if (p.unchecked.length && !confirm(`${p.unchecked.length} contacts are not checked with Reacher yet. They will be left untagged. Continue?`)) return;
-  pending = [...p.batches.map((b, k) => ({ tag: `${pre}-batch-${k + 1}`, list: b })), { tag: `${pre}-review`, list: p.review }, { tag: `${pre}-exclude`, list: p.exclude }].filter((g) => g.list.length);
-  $('dlgBody').innerHTML = `<p>List: <b>${esc(listName)}</b></p><ul>${pending.map((g) => `<li><b>${esc(g.tag)}</b>: ${g.list.length} contacts</li>`).join('')}</ul>`; $('dlg').showModal();
+  pending = [{ group: 'send', label: 'ready to use (hygiene-ok or the check result)', list: p.batches[0] }, { group: 'review', label: 'hygiene-review', list: p.review }, { group: 'exclude', label: 'hygiene-exclude', list: p.exclude }].filter((g) => g.list.length);
+  $('dlgBody').innerHTML = `<p>List: <b>${esc(listName)}</b></p><ul>${pending.map((g) => `<li><b>${esc(g.label)}</b>: ${g.list.length} contacts</li>`).join('')}</ul>`; $('dlg').showModal();
 };
 $('no').onclick = () => $('dlg').close();
 $('yes').onclick = async () => {
-  $('dlg').close(); const jobs = pending.flatMap((g) => g.list.map((i) => ({ uuid: i.uuid, ...tagsFor(i, g.tag) }))); let done = 0, failed = 0, idx = 0;
+  $('dlg').close(); const jobs = pending.flatMap((g) => g.list.map((i) => ({ uuid: i.uuid, ...tagsFor(i, g.group) }))); let done = 0, failed = 0, idx = 0;
   $('apply').disabled = true;
   async function worker() { while (idx < jobs.length) { const j = jobs[idx++]; try { await api('/api/tag', { method: 'POST', body: JSON.stringify({ uuid: j.uuid, tags: j.add, remove: j.remove }) }); } catch { failed++; }
       done++; $('prog2').style.width = (100 * done) / jobs.length + '%'; $('applyMsg').textContent = `Updated ${done} of ${jobs.length}${failed ? `, ${failed} failed` : ''}`; } }
@@ -154,13 +152,12 @@ $('yes2').onclick = async () => {
 
 let addJobs = [];
 $('addNew').onclick = () => {
-  const o = opts(), p = plan(items, o), pre = ($('prefix').value || 'clean').trim().replace(/[^\w .:-]/g, '-');
+  const o = opts(), p = plan(items, o);
   if (p.unchecked.length && !confirm(`${p.unchecked.length} contacts are not checked with Reacher yet. They will NOT be added. Continue?`)) return;
-  addJobs = p.batches.flatMap((b, k) => b.map((i) => ({ it: i, tags: [...new Set([...tagsFor(i, `${pre}-batch-${k + 1}`).add, ...(i.csvTags || [])])] })));
+  addJobs = p.batches[0].map((i) => ({ it: i, tags: [...new Set([...tagsFor(i, 'send').add, ...(i.csvTags || [])])] }));
   const extra = new Set(addJobs.flatMap((j) => j.it.csvTags || []));
   if (!addJobs.length) { $('applyMsg').textContent = 'Nothing to add.'; return; }
-  const counts = p.batches.map((b, k) => `<li><b>${esc(pre)}-batch-${k + 1}</b>: ${b.length} addresses</li>`).join('');
-  $('dlg3Body').innerHTML = `<p>Into the list: <b>${esc(listName)}</b></p><ul>${counts}</ul><p class="msg">${extra.size ? `Tags from your columns: ${extra.size} different (${[...extra].slice(0, 5).map(esc).join(', ')}${extra.size > 5 ? ', …' : ''}). ` : ''}Not added: ${p.review.length} to review, ${p.exclude.length} excluded.${$('skipConf').checked ? '' : ' If this list uses double opt-in, each person receives a confirmation email.'}</p>`;
+  $('dlg3Body').innerHTML = `<p>Into the list: <b>${esc(listName)}</b></p><p><b>${addJobs.length}</b> addresses will be added.</p><p class="msg">${extra.size ? `Tags from your columns: ${extra.size} different (${[...extra].slice(0, 5).map(esc).join(', ')}${extra.size > 5 ? ', …' : ''}). ` : ''}Not added: ${p.review.length} to review, ${p.exclude.length} excluded.${$('skipConf').checked ? '' : ' If this list uses double opt-in, each person receives a confirmation email.'}</p>`;
   $('dlg3').showModal();
 };
 $('no3').onclick = () => $('dlg3').close();
@@ -197,7 +194,7 @@ $('prevOk').onclick = async () => {
     for (const it of items) { if (it.hard) continue;
       if (existing.has(it.email_clean)) { it.hard = 'already in this list (any status, e.g. unsubscribed)'; inList++; }
       else if (blocked.has(it.email_clean)) { it.hard = 'on Mailcoach suppression list'; supp++; } }
-    window.__uuid = uuid; $('prefix').value = 'clean-' + new Date().toISOString().slice(0, 7);
+    window.__uuid = uuid;
     $('loadMsg').textContent = `${subs.length} rows read. ${inList} already in “${listName}” and ${supp} on the suppression list will be skipped.`; show('s2'); show('s3'); render(); $('s2').scrollIntoView({ behavior: 'smooth' }); show('prev', false);
   } catch (e) { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
   $('prevOk').disabled = false;

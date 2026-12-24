@@ -19,7 +19,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 8px;b
 .msg{color:var(--mut);font-size:13px}.err{color:var(--bad)}.hide{display:none}.pill{padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
 dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);border-radius:12px;max-width:520px}dialog::backdrop{background:#000a}
 .role-badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--gold2);color:var(--gold);margin-top:3px}.dim{opacity:.4}.role-badge.dim{border-color:var(--line);color:var(--mut)}#prevTable td,#prevTable th{vertical-align:top;white-space:nowrap}</style></head><body><main>
-<h1>List cleaner</h1><p class="sub">Check the addresses of a Mailcoach list or a CSV file, and split the good ones into batches. Nothing is sent, unsubscribed or deleted. It adds tags, and only blocks addresses after you confirm.</p>
+<h1>List cleaner</h1><p class="sub">Check the addresses of a Mailcoach list or a CSV file, and mark the good ones. Nothing is sent, unsubscribed or deleted. It adds tags, and only blocks addresses after you confirm.</p>
 
 <section class="card" id="login"><h2>Sign in</h2><div class="row"><div><label>Password</label><input id="pw" type="password" autocomplete="current-password"><label style="margin-top:6px"><input type="checkbox" id="showpw">Show password</label></div><button id="go">Sign in</button></div><p class="msg err" id="loginErr"></p></section>
 
@@ -44,13 +44,10 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <div class="bar"><i id="prog"></i></div><p class="msg" id="runMsg"></p>
 <p class="msg" id="reachNote"></p><label id="skipRow" class="hide"><input type="checkbox" id="skipReach">Skip the mailbox check and use only the local checks</label></section>
 
-<section class="card hide" id="s3"><h2>3. Plan the batches</h2>
-<div class="row"><div><label>Number of batches</label><input id="nb" type="number" min="1" max="10" value="2" style="min-width:90px"></div>
-<div><label>Tag name starts with</label><input id="prefix" value=""></div></div>
+<section class="card hide" id="s3"><h2>3. Result</h2>
 <label><input type="checkbox" id="oUnknown" checked>Include “unknown” (Gmail, Microsoft and others don’t reveal if a mailbox exists)</label>
 <label><input type="checkbox" id="oRisky">Include “risky” (catch-all domains, full inboxes)</label>
 <label><input type="checkbox" id="oRole">Include role addresses (info@, sales@ …)</label>
-<label><input type="checkbox" id="oShuffle" checked>Shuffle before splitting</label>
 <label class="hide" id="confRow"><input type="checkbox" id="skipConf">These people already agreed to receive emails: don’t send them a confirmation email (leave off if you don’t use double opt-in)</label>
 <div class="stats" id="planStats"></div>
 <div class="row"><button class="ghost" id="csvAll">Download full report (CSV)</button><button class="ghost" id="csvReview">Download review list (CSV)</button><button id="apply">Add tags in Mailcoach…</button><button id="addNew" class="hide">Add to Mailcoach…</button><button class="ghost" id="suppress">Block not-found addresses…</button></div>
@@ -59,13 +56,13 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <section class="card hide" id="s4"><h2>Needs your decision</h2><table><thead><tr><th>Email</th><th>Why</th><th>Suggested fix</th></tr></thead><tbody id="rev"></tbody></table><p class="msg" id="revMore"></p></section>
 
 <dialog id="dlg3"><h3 style="margin-top:0;color:var(--gold)">Add these addresses to Mailcoach?</h3><div id="dlg3Body"></div>
-<p class="msg">Only addresses that passed the checks are added, each with its batch tag. Anyone already in the list (including people who unsubscribed) or on the suppression list is skipped and never re-subscribed. Nothing is sent.</p>
+<p class="msg">Only addresses that passed the checks are added, each with tags that show the check result. Anyone already in the list (including people who unsubscribed) or on the suppression list is skipped and never re-subscribed. Nothing is sent.</p>
 <div class="row" style="justify-content:flex-end"><button class="ghost" id="no3">Cancel</button><button id="yes3">Add them</button></div></dialog>
 <dialog id="dlg2"><h3 style="margin-top:0;color:var(--gold)">Block these addresses in Mailcoach?</h3><div id="dlg2Body"></div>
 <p class="msg">They are added to Mailcoach’s suppression list, so no campaign on any list will send to them again. Only addresses whose mailbox was not found are included. You can remove them later in Mailcoach under Suppressions.</p>
 <div class="row" style="justify-content:flex-end"><button class="ghost" id="no2">Cancel</button><button id="yes2">Block them</button></div></dialog>
 <dialog id="dlg"><h3 style="margin-top:0;color:var(--gold)">Add tags to Mailcoach?</h3><div id="dlgBody"></div>
-<p class="msg">This adds tags and refreshes the old check results. Nobody is sent anything, unsubscribed or deleted. Afterwards, send each batch from a Mailcoach campaign that targets its tag.</p>
+<p class="msg">This adds tags and refreshes the old check results. Nobody is sent anything, unsubscribed or deleted. Afterwards, in Mailcoach, use a segment on these tags to choose who to send to.</p>
 <div class="row" style="justify-content:flex-end"><button class="ghost" id="no">Cancel</button><button id="yes">Add tags</button></div></dialog>
 </main>
 <script type="module" src="app.js"></script></body></html>

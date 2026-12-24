@@ -1,6 +1,6 @@
 # Mailcoach list cleaner
 
-A small private web page (Netlify) that connects to your Mailcoach, lets you pick **any** list, checks every address (format, duplicates, typos, role and disposable addresses, and mailbox existence through Reacher) and then **adds tags** to split the good addresses into batches.
+A small private web page (Netlify) that connects to your Mailcoach, lets you pick **any** list, checks every address (format, duplicates, typos, role and disposable addresses, and mailbox existence through Reacher) 
 
 It never sends email, unsubscribes or deletes anyone. The only thing it writes to Mailcoach is tags.
 
@@ -10,7 +10,7 @@ It never sends email, unsubscribes or deletes anyone. The only thing it writes t
 3. A Netlify account.
 
 ## Without Reacher
-If `REACHER_URL` isn't set, the page notices, switches the mailbox check off and uses only the local checks, so addresses go straight into batches. You can also tick "Skip the mailbox check" when Reacher is set up.
+If `REACHER_URL` isn't set, the page notices, switches the mailbox check off and uses only the local checks, so addresses are marked ready right away. You can also tick "Skip the mailbox check" when Reacher is set up.
 
 ## Reacher: it can't run on Netlify
 Netlify blocks outbound port 25, which mailbox checks need. Run Reacher on a small server where port 25 is open:
@@ -37,12 +37,15 @@ Redeploy after saving the variables. The token and password never reach the brow
 ## Use it
 1. Open the site, sign in, choose a list, **Load subscribers**. Only people currently subscribed are loaded.
 2. **Check with Reacher.** It takes about 1 to 3 seconds per address per parallel lane. It can be paused and continued, and progress survives a page refresh in the same tab.
-3. Choose how many batches, and what to include:
+3. Choose what counts as ready:
    - *unknown*: included by default. Gmail, Microsoft and others hide whether a mailbox exists.
    - *risky*, *role addresses*: left out by default, for you to review.
 4. Download the review list if you want to look at the doubtful ones.
-5. **Add tags in Mailcoach.** You get `<name>-batch-1`, `<name>-batch-2` …, plus `<name>-review` and `<name>-exclude`.
-6. In Mailcoach, create a campaign per batch, targeting the tag (use a segment on the tag), and schedule them on different days.
+5. **Add tags in Mailcoach.** Each contact gets tags that show the result:
+   - `hygiene-ok`, `hygiene-risky`, `hygiene-unknown` or `hygiene-invalid` (the mailbox result, or `hygiene-ok` if only the local checks were run),
+   - `hygiene-review` for contacts that need a decision (typo, role address, risky, unknown) and `hygiene-exclude` for contacts that should not be mailed (invalid, duplicate, disposable),
+   - `verified-YYYY-MM`, the month of the mailbox check.
+6. How and when you send is up to you. In Mailcoach, use a segment on these tags, for example everyone without `hygiene-exclude` and `hygiene-review`.
 
 ## Starting from a CSV file
 Choose **A CSV file from my computer** in step 1, pick the Mailcoach list to add to, and select the file. The page then shows every column with a few sample values and how many different values it holds. For each column you choose:
@@ -53,7 +56,7 @@ Choose **A CSV file from my computer** in step 1, pick the Mailcoach list to add
 Pressing **Confirm columns** shows a preview of the first 10 rows with the column names and roles on top, and the tags each row will get. Nothing is checked or added until you press **Looks right, continue**. The page then:
 1. skips anyone already in that list in any status, **including people who unsubscribed**, and anyone on Mailcoach's suppression list,
 2. runs the same checks (format, duplicates, typos, disposable, role, Reacher),
-3. after you confirm in a last dialog, adds only the good addresses to the list, each with its batch tag plus the tags from your columns.
+3. after you confirm in a last dialog, adds only the good addresses to the list, each with the result tags (`hygiene-ok`, `verified-YYYY-MM`) plus the tags from your columns.
 
 Nobody is ever re-subscribed: the page checks first, and the add call also asks Mailcoach to refuse existing subscribers. Review and excluded addresses are not added (download them as CSV). If the list uses double opt-in, tick the box that says people already agreed to receive email only if that is true, otherwise they get a confirmation email. If a run is interrupted, run it again: addresses already added are skipped.
 
