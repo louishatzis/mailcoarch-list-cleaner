@@ -90,3 +90,39 @@ export function tagsFor(it, groupTag, now = new Date()) {
 
 // Only clear-cut cases are offered for suppression: mailbox not found, not a typo candidate.
 export const suppressible = (it) => !it.hard && it.reach === 'invalid' && !it.suggestion;
+
+// ---- CSV upload
+export function parseCsv(text) {
+  text = String(text || '').replace(/^\ufeff/, '');
+  const first = text.split(/\r?\n/, 1)[0] || '';
+  const delim = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = '', inq = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inq) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else inq = false; } else cell += ch; }
+    else if (ch === '"') inq = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some((c) => c.trim() !== '')) rows.push(row); row = []; }
+    else cell += ch;
+  }
+  row.push(cell); if (row.some((c) => c.trim() !== '')) rows.push(row);
+  return rows;
+}
+
+// Finds the email, first-name and last-name columns, with or without a header row.
+export function csvToSubscribers(text) {
+  const rows = parseCsv(text); if (!rows.length) return { subs: [], info: 'The file is empty.' };
+  const head = rows[0].map((h) => h.trim().toLowerCase());
+  let ec = head.findIndex((h) => /e-?mail/.test(h)), hasHeader = ec >= 0;
+  if (!hasHeader) { // no header: use the column that holds the most "@"
+    const width = Math.max(...rows.map((r) => r.length)); let best = -1, bestN = 0;
+    for (let c = 0; c < width; c++) { const n = rows.filter((r) => String(r[c] || '').includes('@')).length; if (n > bestN) { best = c; bestN = n; } }
+    ec = best;
+  }
+  if (ec < 0) return { subs: [], info: 'Could not find an email column.' };
+  let fc = -1, lc = -1, nc = -1;
+  if (hasHeader) { fc = head.findIndex((h) => /^(first|given)|first.?name|όνομα/.test(h) && !/last|sur/.test(h)); lc = head.findIndex((h) => /last.?name|surname|family|επώνυμο/.test(h)); nc = head.findIndex((h) => h === 'name' || h === 'full name'); }
+  const body = hasHeader ? rows.slice(1) : rows;
+  const subs = body.map((r) => ({ uuid: '', email: (r[ec] || '').trim(), first_name: ((fc >= 0 ? r[fc] : nc >= 0 ? r[nc] : '') || '').trim(), last_name: ((lc >= 0 ? r[lc] : '') || '').trim(), tags: [] }));
+  return { subs, info: `${subs.length} rows read. Email column: ${hasHeader ? rows[0][ec].trim() : 'column ' + (ec + 1) + ' (no header found)'}.` };
+}

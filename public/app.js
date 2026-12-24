@@ -1,4 +1,4 @@
-import { analyse, plan, groupOf, toCsv, applyPrior, tagsFor, suppressible } from './logic.js';
+import { analyse, plan, groupOf, toCsv, applyPrior, tagsFor, suppressible, csvToSubscribers } from './logic.js';
 const $ = (id) => document.getElementById(id);
 let pw = sessionStorage.getItem('pw') || '', items = [], listName = '', reacherOn = true, stopFlag = false;
 
@@ -22,16 +22,39 @@ $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').clic
 $('showpw').onchange = () => { $('pw').type = $('showpw').checked ? 'text' : 'password'; };
 if (pw) start();
 
+let mode = 'list';
+document.querySelectorAll('input[name=mode]').forEach((r) => (r.onchange = () => {
+  mode = r.value; const csv = mode === 'csv';
+  show('csvBox', csv); show('addNew', csv); show('confRow', csv); show('apply', !csv); show('suppress', !csv);
+  $('listLabel').textContent = csv ? 'Add the cleaned addresses to this Mailcoach list' : 'Mailcoach list';
+  $('load').textContent = csv ? 'Read CSV' : 'Load subscribers'; $('fresh').parentElement.classList.toggle('hide', csv);
+}));
+async function fetchAll(path, key, first) { let out = [], cursor = ''; do { const j = await api(cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : first); out = out.concat(j[key]); cursor = j.next || ''; } while (cursor); return out; }
+
 $('load').onclick = async () => {
   const sel = $('lists'); const uuid = sel.value; listName = sel.selectedOptions[0].dataset.name; let all = [], cursor = '';
-  $('load').disabled = true; $('loadMsg').textContent = 'Loading…';
-  try { do { const j = await api(`/api/subscribers?${cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + uuid}`); all = all.concat(j.subscribers); cursor = j.next || ''; $('loadMsg').textContent = `Loaded ${all.length}…`; } while (cursor);
+  $('load').disabled = true; $('loadMsg').className = 'msg'; $('loadMsg').textContent = 'Loading…';
+  try {
+    if (mode === 'csv') {
+      const f = $('csvfile').files[0]; if (!f) throw new Error('Choose a CSV file first.');
+      const { subs, info } = csvToSubscribers(await f.text()); if (!subs.length) throw new Error(info);
+      items = analyse(subs); $('loadMsg').textContent = `${info} Checking “${listName}” for people who are already there…`;
+      const existing = new Set((await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${uuid}&all=1`)).map((x) => String(x.email).trim().toLowerCase()));
+      const blocked = new Set(await fetchAll('/api/suppressions', 'emails', '/api/suppressions'));
+      let inList = 0, supp = 0;
+      for (const it of items) { if (it.hard) continue;
+        if (existing.has(it.email_clean)) { it.hard = 'already in this list (any status, e.g. unsubscribed)'; inList++; }
+        else if (blocked.has(it.email_clean)) { it.hard = 'on Mailcoach suppression list'; supp++; } }
+      window.__uuid = uuid; $('prefix').value = 'clean-' + new Date().toISOString().slice(0, 7);
+      $('loadMsg').textContent = `${info} ${inList} already in “${listName}” and ${supp} on the suppression list will be skipped.`; show('s2'); show('s3'); render();
+    } else {
+    do { const j = await api(`/api/subscribers?${cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + uuid}`); all = all.concat(j.subscribers); cursor = j.next || ''; $('loadMsg').textContent = `Loaded ${all.length}…`; } while (cursor);
     items = analyse(all); const cached = JSON.parse(sessionStorage.getItem('cache:' + uuid) || '{}');
     for (const it of items) if (cached[it.email_clean]) Object.assign(it, cached[it.email_clean]);
     const reused = applyPrior(items, +$('fresh').value);
     window.__uuid = uuid; $('prefix').value = 'clean-' + new Date().toISOString().slice(0, 7);
     $('loadMsg').textContent = `${all.length} subscribed contacts loaded from “${listName}”.` + (reused ? ` ${reused} were checked recently and will be skipped.` : ''); show('s2'); show('s3'); render(); }
-  catch (e) { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
+  } catch (e) { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
   $('load').disabled = false;
 };
 
@@ -106,4 +129,25 @@ $('yes2').onclick = async () => {
       done++; $('prog2').style.width = (100 * done) / toBlock.length + '%'; $('applyMsg').textContent = `Blocked ${done} of ${toBlock.length}${failed ? `, ${failed} failed` : ''}`; } }
   await Promise.all(Array.from({ length: 3 }, worker));
   $('applyMsg').textContent = failed ? `Blocked ${toBlock.length - failed}; ${failed} failed. Run it again to retry.` : `Done. ${toBlock.length} addresses blocked in Mailcoach.`; $('suppress').disabled = false;
+};
+
+let addJobs = [];
+$('addNew').onclick = () => {
+  const o = opts(), p = plan(items, o), pre = ($('prefix').value || 'clean').trim().replace(/[^\w .:-]/g, '-');
+  if (p.unchecked.length && !confirm(`${p.unchecked.length} contacts are not checked with Reacher yet. They will NOT be added. Continue?`)) return;
+  addJobs = p.batches.flatMap((b, k) => b.map((i) => ({ it: i, tags: tagsFor(i, `${pre}-batch-${k + 1}`).add })));
+  if (!addJobs.length) { $('applyMsg').textContent = 'Nothing to add.'; return; }
+  const counts = p.batches.map((b, k) => `<li><b>${esc(pre)}-batch-${k + 1}</b>: ${b.length} addresses</li>`).join('');
+  $('dlg3Body').innerHTML = `<p>Into the list: <b>${esc(listName)}</b></p><ul>${counts}</ul><p class="msg">Not added: ${p.review.length} to review, ${p.exclude.length} excluded.${$('skipConf').checked ? '' : ' If this list uses double opt-in, each person receives a confirmation email.'}</p>`;
+  $('dlg3').showModal();
+};
+$('no3').onclick = () => $('dlg3').close();
+$('yes3').onclick = async () => {
+  $('dlg3').close(); let done = 0, added = 0, skipped = 0, failed = 0, idx = 0; $('addNew').disabled = true; const conf = $('skipConf').checked;
+  async function worker() { while (idx < addJobs.length) { const j = addJobs[idx++];
+      try { const r = await api('/api/add', { method: 'POST', body: JSON.stringify({ list: window.__uuid, email: j.it.email_clean, first_name: j.it.first_name, last_name: j.it.last_name, tags: j.tags, skip_confirmation: conf }) }); r.ok ? added++ : skipped++; }
+      catch { failed++; }
+      done++; $('prog2').style.width = (100 * done) / addJobs.length + '%'; $('applyMsg').textContent = `${done} of ${addJobs.length}: ${added} added, ${skipped} skipped${failed ? `, ${failed} failed` : ''}`; } }
+  await Promise.all(Array.from({ length: 3 }, worker));
+  $('applyMsg').textContent = `Done. ${added} added to “${listName}”, ${skipped} skipped because they already exist${failed ? `, ${failed} failed (run it again: people already added are skipped)` : ''}.`; $('addNew').disabled = false;
 };

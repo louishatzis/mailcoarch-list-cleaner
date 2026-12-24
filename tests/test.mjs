@@ -1,5 +1,5 @@
 import http from 'node:http'; import assert from 'node:assert/strict';
-import { analyse, plan, toCsv, groupOf, applyPrior, tagsFor, suppressible, verifiedTag, HY } from '../public/logic.js';
+import { analyse, plan, toCsv, groupOf, applyPrior, tagsFor, suppressible, verifiedTag, HY, parseCsv, csvToSubscribers } from '../public/logic.js';
 
 // ---- logic
 const subs = [
@@ -24,6 +24,8 @@ const srv = http.createServer((req, res) => {
     const send=(code,obj,h={})=>{res.writeHead(code,{'content-type':'application/json',...h});res.end(obj?JSON.stringify(obj):'');};
     const origin=`http://127.0.0.1:${srv.address().port}`;
     if (req.headers.authorization!=='Bearer TOKEN' && !req.url.startsWith('/reacher')) return send(401,{});
+    if (req.method==='POST' && req.url.match(/\/subscribers$/)) { const j=JSON.parse(body); hits.push('ADD '+body); return j.email==='exists@x.gr' ? send(422,{message:'exists'}) : send(201,{data:{email:j.email}}); }
+    if (req.method==='GET' && req.url==='/api/suppressions') return send(200,{data:[{email:'Blocked@X.gr'}],links:{next:null}});
     if (req.url==='/api/email-lists') return send(200,{data:[{uuid:'11111111-1111-1111-1111-111111111111',name:'Friends',active_subscribers_count:3}],links:{next:null}});
     if (req.url.startsWith('/api/email-lists/11111111-1111-1111-1111-111111111111/subscribers')) {
       if (!req.url.includes('page=2')) return send(200,{data:[{uuid:'a',email:'one@x.gr',tags:['vip']},{uuid:'b',email:'two@x.gr',tags:[{name:'t'}]}],links:{next:`${origin}/api/email-lists/11111111-1111-1111-1111-111111111111/subscribers?filter[status]=subscribed&page=2`}});
@@ -38,6 +40,7 @@ const srv = http.createServer((req, res) => {
 });
 await new Promise(r=>srv.listen(0,'127.0.0.1',r)); const port=srv.address().port;
 process.env.APP_PASSWORD='pw'; process.env.MAILCOACH_API_URL=`http://127.0.0.1:${port}/api`; process.env.MAILCOACH_TOKEN='TOKEN'; process.env.REACHER_URL=`http://127.0.0.1:${port}/reacher`;
+const addF=(await import('../netlify/functions/add.mjs')).default, supprListF=(await import('../netlify/functions/suppressions.mjs')).default;
 const suppressF=(await import('../netlify/functions/suppress.mjs')).default;
 const lists=(await import('../netlify/functions/lists.mjs')).default, subsF=(await import('../netlify/functions/subscribers.mjs')).default,
       verify=(await import('../netlify/functions/verify.mjs')).default, tag=(await import('../netlify/functions/tag.mjs')).default;

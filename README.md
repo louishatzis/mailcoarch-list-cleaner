@@ -41,6 +41,14 @@ Redeploy after saving the variables. The token and password never reach the brow
 5. **Add tags in Mailcoach.** You get `<name>-batch-1`, `<name>-batch-2` …, plus `<name>-review` and `<name>-exclude`.
 6. In Mailcoach, create a campaign per batch, targeting the tag (use a segment on the tag), and schedule them on different days.
 
+## Starting from a CSV file
+Choose **A CSV file from my computer** in step 1, pick the Mailcoach list to add to, and select the file. It needs one column with emails (a header like "Email" is detected; first and last name columns are optional). The page then:
+1. skips anyone already in that list in any status, **including people who unsubscribed**, and anyone on Mailcoach's suppression list,
+2. runs the same checks (format, duplicates, typos, disposable, role, Reacher),
+3. after you confirm, adds only the good addresses to the list, each with its batch tag.
+
+Nobody is ever re-subscribed: the page checks first, and the add call also asks Mailcoach to refuse existing subscribers. Review and excluded addresses are not added (download them as CSV). If the list uses double opt-in, tick the box that says people already agreed to receive email only if that is true, otherwise they get a confirmation email. If a run is interrupted, run it again: addresses already added are skipped.
+
 ## Running it again later
 - Each checked contact gets `verified-YYYY-MM` plus one result tag: `hygiene-ok`, `hygiene-risky`, `hygiene-unknown` or `hygiene-invalid`.
 - Next time, contacts checked within the window you choose (default 3 months) are skipped and their earlier result is reused, so only new or old contacts are checked.

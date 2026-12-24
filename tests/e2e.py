@@ -7,7 +7,7 @@ try:
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('dialog',lambda d:d.accept())
     pg.goto('http://127.0.0.1:4500/')
     pg.click('#pw'); pg.keyboard.type('wrong'); assert pg.input_value('#pw')=='wrong','typing is blocked'; pg.click('#go'); pg.wait_for_selector('#loginErr:not(:empty)'); print('wrong pw ->',pg.inner_text('#loginErr'))
-    pg.fill('#pw',''); pg.check('#showpw'); pg.keyboard.type(' pw '); assert pg.get_attribute('#pw','type')=='text'; pg.keyboard.press('Enter'); pg.wait_for_selector('#s1:not(.hide)')
+    pg.fill('#pw',''); pg.check('#showpw'); pg.click('#pw'); pg.keyboard.type(' pw '); assert pg.get_attribute('#pw','type')=='text'; pg.keyboard.press('Enter'); pg.wait_for_selector('#s1:not(.hide)')
     pg.click('#load'); pg.wait_for_selector('#s2:not(.hide)'); print('load ->',pg.inner_text('#loadMsg'))
     pg.click('#run'); pg.wait_for_function("document.getElementById('runMsg').textContent.startsWith('Done')"); print('run ->',pg.inner_text('#runMsg'))
     print('plan ->',pg.inner_text('#planStats').replace('\n',' '))
