@@ -21,7 +21,7 @@ async function start() {
   try { const { lists } = await api('/api/lists'); sessionStorage.setItem('pw', pw);
     $('lists').innerHTML = lists.map((l) => `<option value="${l.uuid}" data-name="${l.name.replace(/"/g, '&quot;')}">${l.name}${l.count != null ? ` (${l.count})` : ''}</option>`).join('');
     try { reacherServer = (await api('/api/config')).reacher; } catch { reacherServer = false; }
-    applyReacher(); show('login', false); show('s1'); show('conf'); }
+    applyReacher(); show('login', false); show('s1'); show('conf'); show('uns'); }
   catch (e) { $('loginErr').textContent = e.status === 401 ? 'Wrong password.' : e.message; show('login'); }
 }
 $('go').onclick = () => { pw = $('pw').value.trim(); start(); };
@@ -291,4 +291,31 @@ $('confAll').onclick = async () => {
   if (!confPeople.length) return;
   if (!confirm(`Confirm ${confPeople.length} people in this list? They will become “Subscribed” and receive your next campaign.`)) return;
   const all = confPeople; confPeople = []; show('confOne', false); show('confAll', false); await confRun(all);
+};
+
+// ---- Unsubscribe people who are on the suppression list (never deletes anyone) ----
+let unsPeople = [];
+$('unsFind').onclick = async () => {
+  show('unsGo', false); $('unsMsg').textContent = 'Reading the suppression list…';
+  try {
+    const blocked = new Set(await fetchAll('/api/suppressions', 'emails', '/api/suppressions'));
+    $('unsMsg').textContent = `${blocked.size} addresses on the suppression list. Reading the list’s subscribers…`;
+    const subs = await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${$('lists').value}`);
+    unsPeople = subs.filter((s) => blocked.has(String(s.email).toLowerCase()));
+    $('unsMsg').textContent = unsPeople.length ? `${unsPeople.length} people are Subscribed and on the suppression list (out of ${subs.length} Subscribed). For example: ${unsPeople.slice(0, 5).map((p) => esc(p.email)).join(', ')}.` : `Nobody. None of the ${subs.length} Subscribed people is on the suppression list.`;
+    if (unsPeople.length) { $('unsGo').textContent = `Unsubscribe ${unsPeople.length} people…`; show('unsGo'); }
+  } catch (e) { $('unsMsg').textContent = e.message; }
+};
+$('unsGo').onclick = async () => {
+  if (!unsPeople.length) return;
+  if (!confirm(`Mark ${unsPeople.length} people as “Unsubscribed” in this list? They are on the suppression list, so they would not receive email anyway. Nobody is deleted.`)) return;
+  const all = unsPeople; unsPeople = []; show('unsGo', false);
+  let ok = 0, skipped = 0, failed = 0, i = 0, lastErr = '';
+  const worker = async () => { while (i < all.length && failed < 5) { const p = all[i++];
+    for (let t = 0; t < 4; t++) {
+      try { const r = await api('/api/unsub', { method: 'POST', body: JSON.stringify({ uuid: p.uuid }) }); r.ok ? ok++ : skipped++; break; }
+      catch (e) { if (e.status === 429 && t < 3) { await new Promise((r) => setTimeout(r, 2000 * (t + 1))); continue; } failed++; lastErr = e.message; break; } }
+    $('unsMsg').textContent = `Unsubscribing… ${ok + skipped + failed} of ${all.length}`; } };
+  await Promise.all([worker(), worker(), worker()]);
+  $('unsMsg').textContent = `Done. ${ok} unsubscribed, ${skipped} skipped (not Subscribed any more), ${failed} failed${failed ? ' (' + lastErr + ')' : ''}.` + (failed ? ' Press Find them again to retry the rest.' : '');
 };

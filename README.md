@@ -117,3 +117,7 @@ If 6 checks in a row get no answer, the page stops by itself and says that Reach
 ## Confirm unconfirmed people
 
 Some Mailcoach lists keep new people as "Unconfirmed", and campaigns only go to "Subscribed" people. The "Confirm unconfirmed people" box (shown after sign-in, for the list chosen in step 1) counts them and confirms them. Try "Confirm just 1 first (test)", check that person in Mailcoach, then confirm the rest. Anyone who has unsubscribed is never touched: the server re-checks each person's status just before confirming.
+
+## Unsubscribe people on the suppression list
+
+Mailcoach adds addresses that hard bounce to its suppression list and never sends to them, but they still show as "Subscribed". The "Unsubscribe people on the suppression list" box finds the Subscribed people in the chosen list who are on the suppression list, shows a count and examples, and (after you confirm) marks them "Unsubscribed". Nobody is deleted and the suppression list is not changed.

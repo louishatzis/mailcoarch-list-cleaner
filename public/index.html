@@ -43,6 +43,10 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
 <label><input type="radio" name="mode" value="csv">A CSV file from my computer (the good addresses are added to a Mailcoach list)</label>
 <div class="row"><div id="csvBox" class="hide"><label>CSV file (one column with emails; first and last name are optional)</label><input id="csvfile" type="file" accept=".csv,.txt,text/csv"></div><div><label id="listLabel">Mailcoach list</label><select id="lists"></select></div><div><label>Skip contacts already checked in the last</label><select id="fresh"><option value="3" selected>3 months</option><option value="1">1 month</option><option value="6">6 months</option><option value="0">never skip (check everyone)</option></select></div><button id="load">Load subscribers</button></div><p class="msg" id="loadMsg"></p></section>
 
+<section class="card hide" id="uns"><h2>Unsubscribe people on the suppression list</h2>
+<p class="msg">The suppression list holds addresses that bounced (the mailbox does not exist). Mailcoach never sends to them, but they still show as “Subscribed”. This finds the people in the list chosen above who are Subscribed and on the suppression list, and marks them “Unsubscribed”. Nobody is deleted. Their address stays on the suppression list.</p>
+<div class="row"><button class="ghost" id="unsFind">Find them</button><button class="hide" id="unsGo">Unsubscribe them…</button></div><p class="msg" id="unsMsg"></p></section>
+
 <section class="card hide" id="conf"><h2>Confirm unconfirmed people</h2>
 <p class="msg">Some lists keep new people as “Unconfirmed”, and Mailcoach only sends campaigns to people who are “Subscribed”. This confirms the people who are unconfirmed in the list chosen above, so they become “Subscribed”. It never touches anyone who has unsubscribed. Do it only for people who agreed to hear from you.</p>
 <div class="row"><button class="ghost" id="confCount">Count unconfirmed</button><button class="ghost hide" id="confOne">Confirm just 1 first (test)</button><button class="hide" id="confAll">Confirm all…</button></div><p class="msg" id="confMsg"></p></section>
