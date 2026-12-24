@@ -47,7 +47,7 @@ Choose **A CSV file from my computer** in step 1, pick the Mailcoach list to add
 - **Tag from values**: each value in that column becomes a tag on the person. Tags start with the column name by default (a "City" column gives `City:Athens`), which you can switch off. A cell with several values separated by `;` or `|` gives several tags.
 - **Ignore**: not imported. All other columns start as Ignore, so nothing like phone numbers becomes a tag by accident.
 
-Nothing happens until you press **Confirm columns**. The page then:
+Pressing **Confirm columns** shows a preview of the first 10 rows with the column names and roles on top, and the tags each row will get. Nothing is checked or added until you press **Looks right, continue**. The page then:
 1. skips anyone already in that list in any status, **including people who unsubscribed**, and anyone on Mailcoach's suppression list,
 2. runs the same checks (format, duplicates, typos, disposable, role, Reacher),
 3. after you confirm in a last dialog, adds only the good addresses to the list, each with its batch tag plus the tags from your columns.

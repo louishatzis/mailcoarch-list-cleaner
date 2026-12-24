@@ -18,7 +18,7 @@ button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gol
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
 .msg{color:var(--mut);font-size:13px}.err{color:var(--bad)}.hide{display:none}.pill{padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
 dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);border-radius:12px;max-width:520px}dialog::backdrop{background:#000a}
-</style></head><body><main>
+.role-badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--gold2);color:var(--gold);margin-top:3px}.dim{opacity:.4}.role-badge.dim{border-color:var(--line);color:var(--mut)}#prevTable td,#prevTable th{vertical-align:top;white-space:nowrap}</style></head><body><main>
 <h1>List cleaner</h1><p class="sub">Check the addresses of a Mailcoach list or a CSV file, and split the good ones into batches. Nothing is sent, unsubscribed or deleted. It adds tags, and only blocks addresses after you confirm.</p>
 
 <section class="card" id="login"><h2>Sign in</h2><div class="row"><div><label>Password</label><input id="pw" type="password" autocomplete="current-password"><label style="margin-top:6px"><input type="checkbox" id="showpw">Show password</label></div><button id="go">Sign in</button></div><p class="msg err" id="loginErr"></p></section>
@@ -33,6 +33,10 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <label><input type="checkbox" id="hasHeader" checked>The first row contains column names</label>
 <table><thead><tr><th>Column</th><th>Examples</th><th>Different values</th><th>Use as</th><th></th></tr></thead><tbody id="mapRows"></tbody></table>
 <p class="msg" id="mapMsg"></p><button id="mapOk">Confirm columns</button></section>
+
+<section class="card hide" id="prev"><h2>Preview: first 10 rows</h2>
+<p class="msg" id="prevInfo"></p><div style="overflow-x:auto"><table id="prevTable"></table></div>
+<div class="row" style="margin-top:12px"><button class="ghost" id="prevBack">Back to columns</button><button id="prevOk">Looks right, continue</button></div></section>
 
 <section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div>
 <div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option selected>3</option><option>5</option></select></div>
