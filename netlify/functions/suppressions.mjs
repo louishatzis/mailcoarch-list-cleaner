@@ -9,7 +9,7 @@ export default async (req) => {
     let page = cursor ? await mailcoach('', { url: cursor }) : await mailcoach('/suppressions');
     const emails = []; let next = null;
     for (let i = 0; i < 6; i++) {
-      for (const s of page.data || []) if (s.email) emails.push(String(s.email).toLowerCase());
+      for (const s of page.data || []) if (s.email) emails.push(String(s.email).trim().toLowerCase());
       next = page.links && page.links.next; if (!next) break;
       if (i < 5) page = await mailcoach('', { url: next });
     }

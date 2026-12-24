@@ -302,7 +302,9 @@ $('unsFind').onclick = async () => {
     $('unsMsg').textContent = `${blocked.size} addresses on the suppression list. Reading the list’s subscribers…`;
     const subs = await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${$('lists').value}`);
     unsPeople = subs.filter((s) => blocked.has(String(s.email).toLowerCase()));
-    $('unsMsg').textContent = unsPeople.length ? `${unsPeople.length} people are Subscribed and on the suppression list (out of ${subs.length} Subscribed). For example: ${unsPeople.slice(0, 5).map((p) => esc(p.email)).join(', ')}.` : `Nobody. None of the ${subs.length} Subscribed people is on the suppression list.`;
+    const sample = [...blocked].slice(0, 3).map(esc).join(', ');
+    const diag = ` [The page read ${blocked.size} suppressed addresses${sample ? ', for example ' + sample : ''}, and ${subs.length} Subscribed people, e.g. ${subs.slice(0, 2).map((p) => esc(p.email)).join(', ')}.]`;
+    $('unsMsg').innerHTML = (unsPeople.length ? `${unsPeople.length} people are Subscribed and on the suppression list (out of ${subs.length} Subscribed). For example: ${unsPeople.slice(0, 5).map((p) => esc(p.email)).join(', ')}.` : `Nobody. None of the ${subs.length} Subscribed people is on the suppression list.`) + diag;
     if (unsPeople.length) { $('unsGo').textContent = `Unsubscribe ${unsPeople.length} people…`; show('unsGo'); }
   } catch (e) { $('unsMsg').textContent = e.message; }
 };
