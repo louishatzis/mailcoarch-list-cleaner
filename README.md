@@ -1,0 +1,61 @@
+# Mailcoach list cleaner
+
+A small private web page (Netlify) that connects to your Mailcoach, lets you pick **any** list, checks every address (format, duplicates, typos, role and disposable addresses, and mailbox existence through Reacher) and then **adds tags** to split the good addresses into batches.
+
+It never sends email, unsubscribes or deletes anyone. The only thing it writes to Mailcoach is tags.
+
+## What you need
+1. **Mailcoach API token** (Mailcoach → your profile/settings → API tokens) and the API URL, e.g. `https://yourname.mailcoach.app/api` (self-hosted: `https://your-domain/api`).
+2. **A Reacher server** (see below). Optional: without it the page still does the local checks.
+3. A Netlify account.
+
+## Reacher: it can't run on Netlify
+Netlify blocks outbound port 25, which mailbox checks need. Run Reacher on a small server where port 25 is open:
+
+    docker run -d -p 8080:8080 --restart unless-stopped reacherhq/backend:latest
+
+Put it behind HTTPS (Caddy or nginx) and protect it, for example with a secret header. Many big hosts (AWS, Google Cloud, DigitalOcean) block port 25 by default. Ask them to open it or choose a host that allows it. Your Reacher address looks like `https://reacher.yourdomain.com/v0/check_email`.
+
+## Deploy
+Push this folder to a GitHub repo, then in Netlify choose **Add new site → Import from Git**. (Or use the Netlify CLI: `netlify deploy --prod`.) No build command is needed.
+
+In **Site configuration → Environment variables** add:
+
+| Name | Value |
+|---|---|
+| `APP_PASSWORD` | a long password only you know (the page asks for it) |
+| `MAILCOACH_API_URL` | e.g. `https://yourname.mailcoach.app/api` |
+| `MAILCOACH_TOKEN` | your Mailcoach API token |
+| `REACHER_URL` | e.g. `https://reacher.yourdomain.com/v0/check_email` |
+| `REACHER_HEADERS_JSON` | optional, e.g. `{"x-reacher-secret":"..."}` if you protect Reacher with a header |
+
+Redeploy after saving the variables. The token and password never reach the browser.
+
+## Use it
+1. Open the site, sign in, choose a list, **Load subscribers**. Only people currently subscribed are loaded.
+2. **Check with Reacher.** It takes about 1 to 3 seconds per address per parallel lane. It can be paused and continued, and progress survives a page refresh in the same tab.
+3. Choose how many batches, and what to include:
+   - *unknown*: included by default. Gmail, Microsoft and others hide whether a mailbox exists.
+   - *risky*, *role addresses*: left out by default, for you to review.
+4. Download the review list if you want to look at the doubtful ones.
+5. **Add tags in Mailcoach.** You get `<name>-batch-1`, `<name>-batch-2` …, plus `<name>-review` and `<name>-exclude`.
+6. In Mailcoach, create a campaign per batch, targeting the tag (use a segment on the tag), and schedule them on different days.
+
+## Running it again later
+- Each checked contact gets `verified-YYYY-MM` plus one result tag: `hygiene-ok`, `hygiene-risky`, `hygiene-unknown` or `hygiene-invalid`.
+- Next time, contacts checked within the window you choose (default 3 months) are skipped and their earlier result is reused, so only new or old contacts are checked.
+- A new result replaces the old `hygiene-*` tag. Other tags are never removed.
+- In Mailcoach you can target campaigns with a segment that excludes `hygiene-invalid`.
+
+## Blocking not-found addresses
+The **Block not-found addresses…** button adds only addresses whose mailbox Reacher says does not exist to Mailcoach's suppression list. Typo candidates, risky, unknown and badly formatted ones are never included. It asks you to confirm first. Manual suppressions can be removed in Mailcoach under Suppressions.
+
+## Safety notes
+- Possible typos (e.g. `gmial.com`) are never changed automatically. They go to review with the suggested fix.
+- Pick a fresh tag name for each run. The page warns you if the same name is already on contacts.
+- This holds personal data only in your browser tab while you work. Nothing is stored on Netlify. Don't leave the site public with a weak password. Consider also turning on Netlify's own site protection.
+- When you're done, delete the Mailcoach token or the whole site.
+- Make sure the Mailcoach campaign mailer uses a Postmark **Broadcast** stream, not the transactional one.
+
+## Tests
+`node tests/test.mjs` (Node 20) checks the cleanup rules and the server functions against fake Mailcoach and Reacher servers. `python3 tests/e2e.py` (needs Playwright and Chrome) drives the real page through the whole flow.
