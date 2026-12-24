@@ -3,22 +3,34 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>List cleaner</title>
 <style>
-:root{--bg:#0a1535;--card:#111f4a;--line:#27386e;--gold:#e0bb62;--gold2:#c9a24e;--txt:#eef1fa;--mut:#9aa8d0;--ok:#6fd49a;--warn:#f0c15a;--bad:#ef7f7f}
+:root{--bg:#f4f5f9;--card:#fff;--line:#dfe2ec;--acc:#4f5bd5;--acc2:#4049b8;--tint:#eef0fb;--txt:#1f2433;--mut:#6b7287;--ok:#1c6b3e;--warn:#8a5a00;--bad:#a42a2a;--field:#cfd3e2}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:980px;margin:0 auto;padding:28px 18px 80px}h1{font-weight:600;letter-spacing:.02em;margin:0 0 4px;color:var(--gold)}
-.sub{color:var(--mut);margin:0 0 22px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:0 0 16px}
-.card h2{margin:0 0 10px;font-size:16px;color:var(--gold)}label{display:block;color:var(--mut);font-size:13px;margin:8px 0 4px}
-input,select{background:#0b1740;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;min-width:220px}
-input[type=checkbox],input[type=radio]{min-width:0;margin-right:8px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
-button{background:var(--gold);color:#1a1405;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
-button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2)}button:disabled{opacity:.4;cursor:not-allowed}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.stat{background:#0b1740;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.stat b{display:block;font-size:24px}.ok b{color:var(--ok)}.warn b{color:var(--warn)}.bad b{color:var(--bad)}.stat span{color:var(--mut);font-size:12px}
-.bar{height:8px;background:#0b1740;border-radius:6px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--gold)}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
+main{max-width:980px;margin:0 auto;padding:28px 18px 80px}h1{font-weight:600;margin:0 0 4px;color:var(--txt);display:flex;align-items:center;gap:10px}
+h1:before{content:"L";width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+.sub{color:var(--mut);margin:0 0 22px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 16px}
+.card h2{margin:0 0 10px;font-size:16px;font-weight:600;color:var(--txt)}label{display:block;color:var(--mut);font-size:13px;margin:8px 0 4px}
+input,select{background:#fff;color:var(--txt);border:1px solid var(--field);border-radius:8px;padding:8px 11px;font:inherit;min-width:220px}
+input:focus,select:focus{outline:2px solid #c9ceF5;border-color:var(--acc)}
+input[type=checkbox],input[type=radio]{min-width:0;margin-right:8px;accent-color:var(--acc)}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:500;cursor:pointer}button:hover{background:var(--acc2)}
+button.ghost{background:#fff;color:var(--acc);border:1px solid var(--field)}button.ghost:hover{background:var(--tint)}button:disabled{opacity:.45;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:24px;font-weight:600}.ok b{color:var(--ok)}.warn b{color:var(--warn)}.bad b{color:var(--bad)}.stat span{color:var(--mut);font-size:12px}
+.bar{height:8px;background:#e6e8f2;border-radius:6px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px;border-bottom:1px solid #eceef5;text-align:left}th{color:var(--mut);font-weight:500;border-bottom-color:var(--line)}
 .msg{color:var(--mut);font-size:13px}.err{color:var(--bad)}.hide{display:none}.pill{padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
-dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);border-radius:12px;max-width:520px}dialog::backdrop{background:#000a}
-.role-badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--gold2);color:var(--gold);margin-top:3px}.dim{opacity:.4}.role-badge.dim{border-color:var(--line);color:var(--mut)}#prevTable td,#prevTable th{vertical-align:top;white-space:nowrap}</style></head><body><main>
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:12px;max-width:520px}dialog::backdrop{background:#1f243355}
+.role-badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--acc);color:var(--acc);margin-top:3px}.dim{opacity:.45}.role-badge.dim{border-color:var(--line);color:var(--mut)}#prevTable td,#prevTable th{vertical-align:top;white-space:nowrap}
+.selbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--tint);border:1px solid #d5d9f3;border-radius:8px;padding:10px 12px;margin:12px 0 6px}
+.selbar label{margin:0;color:var(--txt);display:flex;align-items:center;font-size:13px;cursor:pointer}
+.selbar .lnk{background:none;color:var(--acc);padding:4px 2px;font-size:13px;font-weight:500}.selbar .lnk:hover{text-decoration:underline;background:none}
+.selbar .cnt{color:var(--acc);font-weight:500;font-size:13px}.selbar .act{margin-left:auto;display:flex;align-items:center;gap:8px}
+.selbar .act select{min-width:170px}.selbar button.go{height:36px}
+#rev tr.row-sel td{background:#f3f4fd}#rev tr[data-k]{cursor:pointer}
+.why{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#eef0f6;color:#4a5168}
+.st{display:inline-block;font-size:12px;padding:2px 10px;border-radius:99px;background:#fff;border:1px solid var(--field);color:var(--mut)}
+.st.i{background:#dff5e8;border-color:#dff5e8;color:var(--ok)}.st.x{background:#fde4e4;border-color:#fde4e4;color:var(--bad)}
+.fixtxt{color:var(--acc)}</style></head><body><main>
 <h1>List cleaner</h1><p class="sub">Check the addresses of a Mailcoach list or a CSV file, and mark the good ones. Nothing is sent, unsubscribed or deleted. It adds tags, and only blocks addresses after you confirm.</p>
 
 <section class="card" id="login"><h2>Sign in</h2><div class="row"><div><label>Password</label><input id="pw" type="password" autocomplete="current-password"><label style="margin-top:6px"><input type="checkbox" id="showpw">Show password</label></div><button id="go">Sign in</button></div><p class="msg err" id="loginErr"></p></section>
@@ -39,7 +51,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <div class="row" style="margin-top:12px"><button class="ghost" id="prevBack">Back to columns</button><button id="prevOk">Looks right, continue</button></div></section>
 
 <section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div>
-<div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option selected>3</option><option>5</option></select></div>
+<div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option>3</option><option selected>5</option><option>8</option><option>10</option></select></div>
 <button id="run">Check with Reacher</button><button class="ghost" id="stop" disabled>Pause</button></div>
 <div class="bar"><i id="prog"></i></div><p class="msg" id="runMsg"></p>
 <p class="msg" id="reachNote"></p><label id="skipRow" class="hide"><input type="checkbox" id="skipReach">Skip the mailbox check and use only the local checks</label></section>
@@ -56,17 +68,18 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <section class="card hide" id="s4"><h2>Needs your decision</h2>
 <p class="msg" id="revIntro"></p>
 <div class="row"><div><label>Show</label><select id="revFilter"></select></div><div><label>Search</label><input id="revSearch" placeholder="part of an email"></div></div>
-<div class="row" style="margin:12px 0"><button class="ghost" id="selAll">Select all shown</button><button class="ghost" id="selNone">Clear selection</button>
-<button id="decInc">Include selected</button><button class="ghost" id="decExc">Exclude selected</button><button class="ghost" id="decFix">Use suggested fix</button><button class="ghost" id="decReset">Undo my choice</button></div>
-<div style="max-height:520px;overflow:auto"><table><thead><tr><th></th><th>Email</th><th>Why</th><th>Suggested fix</th><th>Status</th><th></th></tr></thead><tbody id="rev"></tbody></table></div><p class="msg" id="revMore"></p></section>
+<div class="selbar"><label><input type="checkbox" id="selAll">Select all</label><button class="lnk" id="selNone" type="button">&times; Clear</button><span class="cnt" id="selCnt" aria-live="polite">0 selected</span>
+<span class="act"><label for="actSel" style="margin:0">For the selected:</label><select id="actSel"><option value="">Choose action...</option><option value="include">Include</option><option value="exclude">Exclude</option><option value="reset">Undo my choice</option><option value="fix">Use suggested fix</option></select><button class="go" id="actGo" type="button">Apply</button></span></div>
+<p class="msg err" id="actMsg" aria-live="polite" style="min-height:20px;margin:0 0 4px"></p>
+<div style="max-height:520px;overflow:auto"><table><thead><tr><th></th><th>Email</th><th>Why</th><th>Suggested fix</th><th>Status</th></tr></thead><tbody id="rev"></tbody></table></div><p class="msg" id="revMore"></p></section>
 
-<dialog id="dlg3"><h3 style="margin-top:0;color:var(--gold)">Add these addresses to Mailcoach?</h3><div id="dlg3Body"></div>
+<dialog id="dlg3"><h3 style="margin-top:0;color:var(--acc)">Add these addresses to Mailcoach?</h3><div id="dlg3Body"></div>
 <p class="msg">Only addresses that passed the checks are added, each with tags that show the check result. Anyone already in the list (including people who unsubscribed) or on the suppression list is skipped and never re-subscribed. Nothing is sent.</p>
 <div class="row" style="justify-content:flex-end"><button class="ghost" id="no3">Cancel</button><button id="yes3">Add them</button></div></dialog>
-<dialog id="dlg2"><h3 style="margin-top:0;color:var(--gold)">Block these addresses in Mailcoach?</h3><div id="dlg2Body"></div>
+<dialog id="dlg2"><h3 style="margin-top:0;color:var(--acc)">Block these addresses in Mailcoach?</h3><div id="dlg2Body"></div>
 <p class="msg">They are added to Mailcoach’s suppression list, so no campaign on any list will send to them again. Only addresses whose mailbox was not found are included. You can remove them later in Mailcoach under Suppressions.</p>
 <div class="row" style="justify-content:flex-end"><button class="ghost" id="no2">Cancel</button><button id="yes2">Block them</button></div></dialog>
-<dialog id="dlg"><h3 style="margin-top:0;color:var(--gold)">Add tags to Mailcoach?</h3><div id="dlgBody"></div>
+<dialog id="dlg"><h3 style="margin-top:0;color:var(--acc)">Add tags to Mailcoach?</h3><div id="dlgBody"></div>
 <p class="msg">This adds tags and refreshes the old check results. Nobody is sent anything, unsubscribed or deleted. Afterwards, in Mailcoach, use a segment on these tags to choose who to send to.</p>
 <div class="row" style="justify-content:flex-end"><button class="ghost" id="no">Cancel</button><button id="yes">Add tags</button></div></dialog>
 </main>

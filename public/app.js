@@ -99,9 +99,10 @@ function renderReview(o) {
   const cur = $('revFilter').value || ''; $('revFilter').innerHTML = `<option value="">Everything (${all.length})</option>` + Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([r, n]) => `<option value="${esc(r)}"${r === cur ? ' selected' : ''}>${esc(r)} (${n})</option>`).join('');
   const f = $('revFilter').value, q = $('revSearch').value.trim().toLowerCase();
   const rows = all.filter(({ it }) => (!f || why(it) === f) && (!q || (it.email_clean || it.email || '').includes(q))); const shown = rows.slice(0, 600);
-  const stateOf = (it) => (it.hard ? 'excluded, cannot be included' : it.decision === 'include' ? 'you included it' : it.decision === 'exclude' ? 'you excluded it' : natural(it, o) === 'exclude' ? 'excluded' : 'undecided, not used');
-  $('rev').innerHTML = shown.map(({ it, k }) => `<tr><td>${it.hard ? '' : `<input type="checkbox" class="rsel" data-k="${k}" ${picked.has(k) ? 'checked' : ''}>`}</td><td>${esc(it.email_clean || it.email)}</td><td>${esc(why(it))}</td><td>${esc(it.suggestion)}</td><td>${esc(stateOf(it))}</td>
-    <td style="white-space:nowrap">${it.hard ? '' : `<button class="ghost rb" data-k="${k}" data-a="include">Include</button> <button class="ghost rb" data-k="${k}" data-a="exclude">Exclude</button>`}</td></tr>`).join('');
+  const stateOf = (it) => (it.hard ? 'excluded, cannot be included' : it.decision === 'include' ? 'Included' : it.decision === 'exclude' ? 'Excluded' : natural(it, o) === 'exclude' ? 'Excluded' : 'Undecided');
+  $('rev').innerHTML = shown.map(({ it, k }) => { const st = stateOf(it), c = it.hard ? 'x' : it.decision === 'include' ? 'i' : it.decision === 'exclude' || natural(it, o) === 'exclude' ? 'x' : '';
+    return `<tr ${it.hard ? '' : `data-k="${k}"`} class="${picked.has(k) ? 'row-sel' : ''}"><td>${it.hard ? '' : `<input type="checkbox" class="rsel" data-k="${k}" ${picked.has(k) ? 'checked' : ''} aria-label="Select ${esc(it.email_clean || it.email)}">`}</td><td>${esc(it.email_clean || it.email)}</td><td><span class="why">${esc(why(it))}</span></td><td class="fixtxt">${esc(it.suggestion)}</td><td><span class="st ${c}">${esc(st)}</span></td></tr>`; }).join('');
+  updateSel();
   $('revMore').textContent = rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Use the filter or the search to narrow it down.` : `${rows.length} addresses shown.`;
   $('revIntro').textContent = `${all.length} addresses need a decision or were left out. Only the ones you include are used. “Undecided” addresses are left out.${mode === 'list' ? '' : ' Typos can be fixed with “Use suggested fix”.'}`;
 }
@@ -119,11 +120,26 @@ function fixAddress(it) {
   else if (blockedSet && blockedSet.has(it.email_clean)) it.hard = 'on Mailcoach suppression list';
 }
 const selected = () => [...document.querySelectorAll('.rsel:checked')].map((e) => +e.dataset.k);
-$('rev').onclick = (e) => { const b = e.target.closest('.rb'); if (b) decide([+b.dataset.k], b.dataset.a); const c = e.target.closest('.rsel'); if (c) (c.checked ? picked.add(+c.dataset.k) : picked.delete(+c.dataset.k)); };
-$('selAll').onclick = () => { document.querySelectorAll('.rsel').forEach((c) => { c.checked = true; picked.add(+c.dataset.k); }); };
-$('selNone').onclick = () => { picked.clear(); document.querySelectorAll('.rsel').forEach((c) => (c.checked = false)); };
-const bulk = (a) => () => { const ks = selected(); if (!ks.length) { $('revMore').textContent = 'Tick some addresses first, or use “Select all shown”.'; return; } if (!(a === 'exclude' && ks.length > 20) || confirm(`Exclude ${ks.length} addresses?`)) { decide(ks, a); picked.clear(); } };
-$('decInc').onclick = bulk('include'); $('decExc').onclick = bulk('exclude'); $('decFix').onclick = bulk('fix'); $('decReset').onclick = bulk('reset');
+function updateSel() {
+  const all = [...document.querySelectorAll('.rsel')], n = all.filter((c) => c.checked).length;
+  $('selCnt').textContent = `${n} selected`; $('selAll').checked = all.length > 0 && n === all.length; $('selAll').disabled = !all.length;
+  document.querySelectorAll('#rev tr[data-k]').forEach((r) => r.classList.toggle('row-sel', picked.has(+r.dataset.k)));
+}
+$('rev').onclick = (e) => {
+  const tr = e.target.closest('tr[data-k]'); if (!tr) return; const k = +tr.dataset.k, c = tr.querySelector('.rsel');
+  if (e.target !== c) c.checked = !c.checked;
+  c.checked ? picked.add(k) : picked.delete(k); $('actMsg').textContent = ''; updateSel();
+};
+$('selAll').onchange = () => { const v = $('selAll').checked; document.querySelectorAll('.rsel').forEach((c) => { c.checked = v; v ? picked.add(+c.dataset.k) : picked.delete(+c.dataset.k); }); updateSel(); };
+$('selNone').onclick = () => { picked.clear(); document.querySelectorAll('.rsel').forEach((c) => (c.checked = false)); $('actMsg').textContent = ''; updateSel(); };
+$('actGo').onclick = () => {
+  const ks = selected(), a = $('actSel').value, m = $('actMsg');
+  if (!ks.length) { m.textContent = 'Select at least one address first.'; return; }
+  if (!a) { m.textContent = 'Choose an action first.'; return; }
+  if (a === 'fix' && mode !== 'csv') { m.textContent = 'Typos can only be fixed when you work from a CSV file.'; return; }
+  if (a === 'exclude' && ks.length > 20 && !confirm(`Exclude ${ks.length} addresses?`)) return;
+  m.textContent = ''; ks.forEach((k) => picked.delete(k)); $('actSel').value = ''; decide(ks, a);
+};
 $('revFilter').onchange = () => renderReview(opts()); $('revSearch').oninput = () => renderReview(opts());
 const esc = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const reason = (i) => (i.reach === 'invalid' ? 'mailbox not found' : [i.role ? 'role address' : '', i.suggestion ? 'possible typo' : '', i.why].filter(Boolean).join(', ') || i.reach);

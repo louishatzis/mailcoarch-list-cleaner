@@ -62,7 +62,7 @@ Nobody is ever re-subscribed: the page checks first, and the add call also asks 
 
 ## Deciding on the doubtful addresses
 Everything that needs a decision is listed in **Needs your decision**, all of it, not just the first rows. You can filter by reason (for example "role address"), search by part of an email, and then:
-- tick rows (or **Select all shown**) and press **Include selected** or **Exclude selected**, or use the buttons on a single row,
+- tick rows one by one (or click a row), tick **Select all** for everything shown, or press **Clear**; then pick **Include**, **Exclude**, **Undo my choice** or **Use suggested fix** from the “For the selected” list and press **Apply**,
 - press **Use suggested fix** to correct a typo such as `gmial.com` (only for CSV uploads; the corrected address is then included, and is still checked against the list and the suppression list),
 - press **Undo my choice** to go back.
 Addresses with a hard problem (invalid format, duplicate, already in the list, suppressed, mailbox not found) can't be included. Undecided addresses are left out.
