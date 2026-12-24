@@ -159,7 +159,7 @@ $('run').onclick = async () => {
   async function worker() { while (!stopFlag && idx < todo.length) { const it = todo[idx++];
       if (deadDomains.has(dom(it))) { it.reach = 'invalid'; it.why = 'domain cannot receive mail (found on other addresses of this domain, not checked)'; cache[it.email_clean] = { reach: it.reach, why: it.why }; skipped++; done++; $('prog').style.width = (100 * done) / total + '%'; continue; }
       if (catchDomains.has(dom(it))) { it.reach = 'risky'; it.why = 'catch-all domain (found on other addresses of this domain, not checked)'; cache[it.email_clean] = { reach: it.reach, why: it.why }; skipped++; done++; $('prog').style.width = (100 * done) / total + '%'; continue; }
-      try { const r = await api('/api/verify', { method: 'POST', body: JSON.stringify({ email: it.email_clean, timeout: +$('giveup').value, yahoo: $('yahoo').value }) });
+      try { const r = await api('/api/verify', { method: 'POST', body: JSON.stringify({ email: it.email_clean, timeout: +$('giveup').value }) });
         if (r.configured === false) { reacherOn = false; stopFlag = true; reacherServer = false; applyReacher(); firstErr = 'Reacher is not set up on the server (REACHER_URL). Local checks only.'; break; }
         it.reach = r.reach; it.why = r.why || ''; cache[it.email_clean] = { reach: it.reach, why: it.why };
         if (r.deadDomain && (deadVotes[dom(it)] = (deadVotes[dom(it)] || 0) + 1) >= 2) deadDomains.add(dom(it));

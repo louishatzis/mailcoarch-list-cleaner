@@ -6,7 +6,7 @@ srv=subprocess.Popen(['node','tests/e2e_server.mjs']); time.sleep(1.5)
 def go(pg,skip):
     pg.goto('http://127.0.0.1:4500/'); pg.click('#pw'); pg.keyboard.type('pw'); pg.keyboard.press('Enter'); pg.wait_for_selector('#s1:not(.hide)')
     pg.check('input[value=csv]'); pg.set_input_files('#csvfile','/tmp/list_catch.csv'); pg.click('#load'); pg.wait_for_selector('#map:not(.hide)'); pg.click('#mapOk'); pg.wait_for_selector('#prev:not(.hide)'); pg.click('#prevOk'); pg.wait_for_selector('#s2:not(.hide)')
-    pg.select_option('#conc','1'); pg.select_option('#giveup','10'); pg.select_option('#yahoo','Api')
+    pg.select_option('#conc','1'); pg.select_option('#giveup','10')
     if skip: pg.check('#skipCatch')
     pg.click('#run'); pg.wait_for_function("document.getElementById('runMsg').textContent.startsWith('Done')")
     return pg.inner_text('#runMsg')

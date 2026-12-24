@@ -93,7 +93,7 @@ When two addresses at the same domain both come back with “domain cannot recei
 ## Speed settings (step 2)
 - **Parallel checks:** how many addresses are checked at the same time (1 to 10). 8 is a good start. If many results turn into “unknown”, go back to 5, because mail servers may slow down a sender that asks too much at once.
 - **Give up on a slow check after:** 10, 15 or 25 seconds. A slow mail server is then marked “unknown” and the page moves on. Reacher itself cannot be told a timeout per check; its own limit (`RCH__SMTP_TIMEOUT`) is a setting on the server.
-- **Yahoo check method:** Default, API or SMTP. Yahoo addresses often come back “unknown”. Try API on a small test first and compare.
+- **Yahoo:** there is no setting for it. Yahoo does not reveal whether a mailbox exists, so its addresses always come back “unknown” (tested with the default, SMTP and API methods on a real Reacher server: all the same). They are included when “Include unknown” is ticked.
 - **Skip the rest of a catch-all domain:** off by default. When two addresses on the same domain show that the server accepts every address, the other addresses of that domain are marked “risky” without being checked. This is faster, but those addresses are never confirmed one by one.
 - **Always on, no setting:** the Gravatar lookup is switched off (not needed), the first two addresses of every domain are checked first, and the checks are spread across different domains instead of going through the file in order.
 - While it runs, the page shows the speed (checks per minute) and a rough time left. Under the statistics it lists your most common domains, which tells you how much the domain shortcuts can save.
