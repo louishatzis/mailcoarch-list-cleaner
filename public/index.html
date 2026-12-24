@@ -21,7 +21,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 </style></head><body><main>
 <h1>List cleaner</h1><p class="sub">Pick any Mailcoach list, check the addresses, split the good ones into batches. Nothing is sent, unsubscribed or deleted. It adds tags, and only blocks addresses after you confirm.</p>
 
-<section class="card" id="login"><h2>Sign in</h2><div class="row"><div><label>Password</label><input id="pw" type="password" autocomplete="current-password"></div><button id="go">Sign in</button></div><p class="msg err" id="loginErr"></p></section>
+<section class="card" id="login"><h2>Sign in</h2><div class="row"><div><label>Password</label><input id="pw" type="password" autocomplete="current-password"><label style="margin-top:6px"><input type="checkbox" id="showpw">Show password</label></div><button id="go">Sign in</button></div><p class="msg err" id="loginErr"></p></section>
 
 <section class="card hide" id="s1"><h2>1. Choose a list</h2><div class="row"><div><label>Mailcoach list</label><select id="lists"></select></div><div><label>Skip contacts already checked in the last</label><select id="fresh"><option value="3" selected>3 months</option><option value="1">1 month</option><option value="6">6 months</option><option value="0">never skip (check everyone)</option></select></div><button id="load">Load subscribers</button></div><p class="msg" id="loadMsg"></p></section>
 

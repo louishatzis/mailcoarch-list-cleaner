@@ -17,7 +17,9 @@ async function start() {
     show('login', false); show('s1'); }
   catch (e) { $('loginErr').textContent = e.status === 401 ? 'Wrong password.' : e.message; show('login'); }
 }
-$('go').onclick = () => { pw = $('pw').value; start(); }; $('pw').onkeydown = (e) => e.key === 'Enter' && $('go').click();
+$('go').onclick = () => { pw = $('pw').value.trim(); start(); };
+$('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').click(); });
+$('showpw').onchange = () => { $('pw').type = $('showpw').checked ? 'text' : 'password'; };
 if (pw) start();
 
 $('load').onclick = async () => {
