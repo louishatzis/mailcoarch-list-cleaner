@@ -6,13 +6,17 @@ export default async (req) => {
   const denied = guard(req, 'POST'); if (denied) return denied;
   const url = process.env.REACHER_URL;
   if (!url) return json({ configured: false });
-  let email; try { ({ email } = await req.json()); } catch { return json({ error: 'Bad body' }, 400); }
+  let email, timeout, yahoo; try { ({ email, timeout, yahoo } = await req.json()); } catch { return json({ error: 'Bad body' }, 400); }
   if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) return json({ error: 'Bad email' }, 400);
   let headers = { 'Content-Type': 'application/json' };
   try { if (process.env.REACHER_HEADERS_JSON) headers = { ...headers, ...JSON.parse(process.env.REACHER_HEADERS_JSON) }; } catch { /* ignore */ }
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 24000);
+  const secs = Math.min(50, Math.max(5, Number(timeout) || 24));
+  const extra = { check_gravatar: false }; if (['Api', 'Headless', 'Smtp'].includes(yahoo)) extra.yahoo_verif_method = yahoo;
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), secs * 1000);
   try {
-    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ to_email: email }), signal: ctl.signal });
+    const ask = (body) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
+    let res = await ask({ to_email: email, ...extra });
+    if (res.status === 400 || res.status === 422) res = await ask({ to_email: email });
     if (!res.ok) return json({ configured: true, reach: 'unknown', why: `reacher answered ${res.status}` });
     const j = await res.json(); const smtp = j.smtp || {}, misc = j.misc || {}, why = [];
     if (misc.is_disposable) why.push('disposable');
@@ -21,7 +25,8 @@ export default async (req) => {
     if (smtp.has_full_inbox) why.push('full inbox');
     if (smtp.is_disabled) why.push('mailbox disabled');
     if (j.mx && j.mx.accepts_mail === false) why.push('domain cannot receive mail');
-    return json({ configured: true, reach: ['safe', 'risky', 'invalid', 'unknown'].includes(j.is_reachable) ? j.is_reachable : 'unknown', why: why.join(', ') });
+    const reach = ['safe', 'risky', 'invalid', 'unknown'].includes(j.is_reachable) ? j.is_reachable : 'unknown';
+    return json({ configured: true, reach, why: why.join(', '), catchAll: Boolean(smtp.is_catch_all), deadDomain: reach === 'invalid' && Boolean(j.mx) && j.mx.accepts_mail === false });
   } catch (e) {
     return json({ configured: true, reach: 'unknown', why: e.name === 'AbortError' ? 'timed out' : 'could not reach Reacher' });
   } finally { clearTimeout(t); }

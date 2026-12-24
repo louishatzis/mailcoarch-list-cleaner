@@ -81,6 +81,8 @@ $('load').onclick = async () => {
 
 function stat(n, label, cls = '') { return `<div class="stat ${cls}"><b>${n}</b><span>${label}</span></div>`; }
 function render() {
+  { const n = {}; for (const i of items) { if (i.hard || !i.email_clean) continue; const d = i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1); n[d] = (n[d] || 0) + 1; }
+    const top = Object.entries(n).sort((x, y) => y[1] - x[1]).slice(0, 8); $('topDom').textContent = top.length ? `Most common domains: ${top.map(([d, k]) => `${d} ${k}`).join(', ')}. ${Object.keys(n).length} domains in total.` : ''; }
   const o = opts(), c = (f) => items.filter(f).length; const checked = c((i) => i.reach);
   $('stats').innerHTML = stat(items.length, 'contacts') + stat(c((i) => i.hard === 'invalid format'), 'invalid format', 'bad') + stat(c((i) => i.hard === 'duplicate'), 'duplicates', 'bad') +
     stat(c((i) => i.suggestion), 'possible typos', 'warn') + stat(c((i) => i.role), 'role addresses', 'warn') + stat(checked, 'checked with Reacher', 'ok') +
@@ -147,19 +149,28 @@ const reason = (i) => (i.reach === 'invalid' ? 'mailbox not found' : [i.role ? '
 
 $('stop').onclick = () => { stopFlag = true; };
 $('run').onclick = async () => {
-  const todo = items.filter((i) => !i.hard && !i.reach); if (!todo.length) { $('runMsg').textContent = 'Everything is already checked.'; return; }
+  let todo = items.filter((i) => !i.hard && !i.reach); if (!todo.length) { $('runMsg').textContent = 'Everything is already checked.'; return; }
   stopFlag = false; $('run').disabled = true; $('stop').disabled = false; let done = 0, idx = 0; const total = todo.length; const cacheKey = 'cache:' + window.__uuid;
-  const cache = JSON.parse(sessionStorage.getItem(cacheKey) || '{}'); let firstErr = '';
+  const cache = JSON.parse(sessionStorage.getItem(cacheKey) || '{}'); let firstErr = '', skipped = 0;
+  const dom = (i) => i.email_clean.slice(i.email_clean.lastIndexOf('@') + 1), deadVotes = {}, deadDomains = new Set(), catchVotes = {}, catchDomains = new Set(), counts = {}, probes = [], others = [];
+  for (const i of todo) { const d = dom(i); counts[d] = (counts[d] || 0) + 1; (counts[d] <= 2 ? probes : others).push(i); }
+  const spread = (list) => { const g = {}; for (const i of list) (g[dom(i)] = g[dom(i)] || []).push(i); const q = Object.values(g), out = []; for (let n = 0; q.some((x) => x.length > n); n++) for (const x of q) if (x[n]) out.push(x[n]); return out; };
+  todo = [...spread(probes), ...spread(others)]; const t0 = Date.now();
   async function worker() { while (!stopFlag && idx < todo.length) { const it = todo[idx++];
-      try { const r = await api('/api/verify', { method: 'POST', body: JSON.stringify({ email: it.email_clean }) });
+      if (deadDomains.has(dom(it))) { it.reach = 'invalid'; it.why = 'domain cannot receive mail (found on other addresses of this domain, not checked)'; cache[it.email_clean] = { reach: it.reach, why: it.why }; skipped++; done++; $('prog').style.width = (100 * done) / total + '%'; continue; }
+      if (catchDomains.has(dom(it))) { it.reach = 'risky'; it.why = 'catch-all domain (found on other addresses of this domain, not checked)'; cache[it.email_clean] = { reach: it.reach, why: it.why }; skipped++; done++; $('prog').style.width = (100 * done) / total + '%'; continue; }
+      try { const r = await api('/api/verify', { method: 'POST', body: JSON.stringify({ email: it.email_clean, timeout: +$('giveup').value, yahoo: $('yahoo').value }) });
         if (r.configured === false) { reacherOn = false; stopFlag = true; reacherServer = false; applyReacher(); firstErr = 'Reacher is not set up on the server (REACHER_URL). Local checks only.'; break; }
-        it.reach = r.reach; it.why = r.why || ''; cache[it.email_clean] = { reach: it.reach, why: it.why }; }
+        it.reach = r.reach; it.why = r.why || ''; cache[it.email_clean] = { reach: it.reach, why: it.why };
+        if (r.deadDomain && (deadVotes[dom(it)] = (deadVotes[dom(it)] || 0) + 1) >= 2) deadDomains.add(dom(it));
+        if ($('skipCatch').checked && r.catchAll && (catchVotes[dom(it)] = (catchVotes[dom(it)] || 0) + 1) >= 2) catchDomains.add(dom(it)); }
       catch (e) { if (e.status === 401) { stopFlag = true; firstErr = 'Signed out. Reload and sign in again.'; break; } it.reach = 'unknown'; it.why = 'check failed'; }
-      done++; $('prog').style.width = (100 * done) / total + '%'; $('runMsg').textContent = `${done} of ${total} checked`;
+      done++; $('prog').style.width = (100 * done) / total + '%'; { const mins = (Date.now() - t0) / 60000, rate = mins > 0.15 ? Math.round(done / mins) : 0, left = rate ? Math.max(1, Math.ceil((total - done) / rate)) : 0;
+        $('runMsg').textContent = `${done} of ${total} checked` + (rate ? `, about ${rate} per minute, roughly ${left} min left` : ''); }
       if (done % 10 === 0) { sessionStorage.setItem(cacheKey, JSON.stringify(cache)); render(); } } }
   await Promise.all(Array.from({ length: +$('conc').value }, worker));
   sessionStorage.setItem(cacheKey, JSON.stringify(cache)); render();
-  $('runMsg').textContent = firstErr || (stopFlag ? `Paused at ${done} of ${total}. Press check again to continue.` : `Done. ${done} checked.`);
+  $('runMsg').textContent = firstErr || (stopFlag ? `Paused at ${done} of ${total}. Press check again to continue.` : `Done. ${done - skipped} checked${skipped ? `, ${skipped} skipped without checking (their domain cannot receive mail, or accepts every address)` : ''}.`);
   $('run').disabled = false; $('stop').disabled = true;
 };
 

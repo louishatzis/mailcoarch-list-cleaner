@@ -22,7 +22,9 @@ const fns={};for(const n of['lists','subscribers','verify','tag','suppress','sup
 const types={'.html':'text/html','.js':'text/javascript'};
 http.createServer((req,res)=>{ let b=''; req.on('data',c=>b+=c); req.on('end',async()=>{
   const u=new URL(req.url,'http://x');
-  if(u.pathname==='/fake-reacher'){const e=JSON.parse(b).to_email;res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify({is_reachable:e.startsWith('gone')?'invalid':e.startsWith('eve')?'risky':'safe',misc:{},smtp:{is_catch_all:e.startsWith('eve')},mx:{accepts_mail:true}}));}
+  if(u.pathname==='/__last'){res.writeHead(200);return res.end(global.__last||'');}
+  if(u.pathname==='/__count'){res.writeHead(200);return res.end(String(global.__rc||0));}
+  if(u.pathname==='/fake-reacher'){const e=JSON.parse(b).to_email;global.__rc=(global.__rc||0)+1;global.__last=b;res.writeHead(200,{'content-type':'application/json'});if(e.endsWith('@catchall.test'))return res.end(JSON.stringify({is_reachable:'risky',misc:{},smtp:{is_catch_all:true},mx:{accepts_mail:true}}));if(e.endsWith('@deadco.test'))return res.end(JSON.stringify({is_reachable:'invalid',misc:{},smtp:{},mx:{accepts_mail:false}}));return res.end(JSON.stringify({is_reachable:e.startsWith('gone')?'invalid':e.startsWith('eve')?'risky':'safe',misc:{},smtp:{is_catch_all:e.startsWith('eve')},mx:{accepts_mail:true}}));}
   if(u.pathname==='/__log'){res.writeHead(200);return res.end(JSON.stringify(log));}
   if(fns[u.pathname]){const r=await fns[u.pathname](new Request('http://x'+req.url,{method:req.method,headers:req.headers,body:b||undefined}));res.writeHead(r.status,{'content-type':'application/json'});return res.end(await r.text());}
   const f=path.join('public',u.pathname==='/'?'index.html':u.pathname);

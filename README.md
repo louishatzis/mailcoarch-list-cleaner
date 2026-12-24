@@ -85,3 +85,17 @@ The **Block not-found addresses…** button adds only addresses whose mailbox Re
 
 ## Tests
 `node tests/test.mjs` (Node 20) checks the cleanup rules and the server functions against fake Mailcoach and Reacher servers. `python3 tests/e2e.py` (needs Playwright and Chrome) drives the real page through the whole flow.
+
+
+## Dead domains
+When two addresses at the same domain both come back with “domain cannot receive mail”, the page stops checking the rest of that domain and marks them “mailbox not found”, with the reason shown in **Needs your decision**. This saves time and spares the mail servers. Two confirmations are required so that one DNS hiccup can’t condemn a whole domain.
+
+## Speed settings (step 2)
+- **Parallel checks:** how many addresses are checked at the same time (1 to 10). 8 is a good start. If many results turn into “unknown”, go back to 5, because mail servers may slow down a sender that asks too much at once.
+- **Give up on a slow check after:** 10, 15 or 25 seconds. A slow mail server is then marked “unknown” and the page moves on. Reacher itself cannot be told a timeout per check; its own limit (`RCH__SMTP_TIMEOUT`) is a setting on the server.
+- **Yahoo check method:** Default, API or SMTP. Yahoo addresses often come back “unknown”. Try API on a small test first and compare.
+- **Skip the rest of a catch-all domain:** off by default. When two addresses on the same domain show that the server accepts every address, the other addresses of that domain are marked “risky” without being checked. This is faster, but those addresses are never confirmed one by one.
+- **Always on, no setting:** the Gravatar lookup is switched off (not needed), the first two addresses of every domain are checked first, and the checks are spread across different domains instead of going through the file in order.
+- While it runs, the page shows the speed (checks per minute) and a rough time left. Under the statistics it lists your most common domains, which tells you how much the domain shortcuts can save.
+
+How long it takes is roughly: number of addresses × average seconds per check ÷ parallel checks. For example, 2,000 addresses at 5 seconds each with 8 in parallel is about 21 minutes. Read the real speed from the page after the first minute.

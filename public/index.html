@@ -50,10 +50,12 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
 <p class="msg" id="prevInfo"></p><div style="overflow-x:auto"><table id="prevTable"></table></div>
 <div class="row" style="margin-top:12px"><button class="ghost" id="prevBack">Back to columns</button><button id="prevOk">Looks right, continue</button></div></section>
 
-<section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div>
+<section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div><p class="msg" id="topDom"></p>
 <div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option>3</option><option selected>5</option><option>8</option><option>10</option></select></div>
+<div><label>Give up on a slow check after</label><select id="giveup"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="25" selected>25 seconds</option></select></div><div><label>Yahoo check method</label><select id="yahoo"><option value="">Default</option><option value="Api">API</option><option value="Smtp">SMTP</option></select></div>
 <button id="run">Check with Reacher</button><button class="ghost" id="stop" disabled>Pause</button></div>
 <div class="bar"><i id="prog"></i></div><p class="msg" id="runMsg"></p>
+<label><input type="checkbox" id="skipCatch">If a domain accepts every address (catch-all), skip its other addresses and mark them “risky”</label>
 <p class="msg" id="reachNote"></p><label id="skipRow" class="hide"><input type="checkbox" id="skipReach">Skip the mailbox check and use only the local checks</label></section>
 
 <section class="card hide" id="s3"><h2>3. Result</h2>
