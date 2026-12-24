@@ -256,6 +256,7 @@ $('prevOk').onclick = async () => {
     picked.clear(); items = analyse(subs); $('loadMsg').textContent = `${subs.length} rows read. Checking “${listName}” for people who are already there…`;
     const existing = new Set((await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${uuid}&all=1`)).map((x) => String(x.email).trim().toLowerCase()));
     const blocked = new Set(await fetchAll('/api/suppressions', 'emails', '/api/suppressions'));
+    for (const m of ($('unsPaste').value.match(/[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+/g) || [])) blocked.add(m.toLowerCase());
     existingSet = existing; blockedSet = blocked; let inList = 0, supp = 0;
     for (const it of items) { if (it.hard) continue;
       if (existing.has(it.email_clean)) { it.hard = 'already in this list (any status, e.g. unsubscribed)'; inList++; }
@@ -299,11 +300,12 @@ $('unsFind').onclick = async () => {
   show('unsGo', false); $('unsMsg').textContent = 'Reading the suppression list…';
   try {
     const blocked = new Set(await fetchAll('/api/suppressions', 'emails', '/api/suppressions'));
+    for (const m of ($('unsPaste').value.match(/[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+/g) || [])) blocked.add(m.toLowerCase());
     $('unsMsg').textContent = `${blocked.size} addresses on the suppression list. Reading the list’s subscribers…`;
     const subs = await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${$('lists').value}`);
     unsPeople = subs.filter((s) => blocked.has(String(s.email).toLowerCase()));
     const sample = [...blocked].slice(0, 3).map(esc).join(', ');
-    const diag = ` [The page read ${blocked.size} suppressed addresses${sample ? ', for example ' + sample : ''}, and ${subs.length} Subscribed people, e.g. ${subs.slice(0, 2).map((p) => esc(p.email)).join(', ')}.]`;
+    const diag = ` [The page has ${blocked.size} suppressed addresses (from Mailcoach’s API and your pasted text)${sample ? ', for example ' + sample : ''}, and ${subs.length} Subscribed people, e.g. ${subs.slice(0, 2).map((p) => esc(p.email)).join(', ')}.]`;
     $('unsMsg').innerHTML = (unsPeople.length ? `${unsPeople.length} people are Subscribed and on the suppression list (out of ${subs.length} Subscribed). For example: ${unsPeople.slice(0, 5).map((p) => esc(p.email)).join(', ')}.` : `Nobody. None of the ${subs.length} Subscribed people is on the suppression list.`) + diag;
     if (unsPeople.length) { $('unsGo').textContent = `Unsubscribe ${unsPeople.length} people…`; show('unsGo'); }
   } catch (e) { $('unsMsg').textContent = e.message; }

@@ -7,7 +7,7 @@ try:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);pg=b.new_page()
     pg.on('dialog',lambda d:d.accept())
     pg.goto('http://127.0.0.1:4500/');pg.fill('#pw','pw');pg.click('#go');pg.wait_for_selector('#uns',state='visible')
-    pg.click('#unsFind');pg.wait_for_function("document.getElementById('unsMsg').textContent.length>40 && !document.getElementById('unsMsg').textContent.startsWith('Reading')")
+    pg.fill('#unsPaste','Email Reason\nBob@Example.gr Hard bounce Reactivate\nnobody@x.gr Hard bounce');pg.click('#unsFind');pg.wait_for_function("document.getElementById('unsMsg').textContent.length>40 && !document.getElementById('unsMsg').textContent.startsWith('Reading')")
     print(pg.inner_text('#unsMsg'))
     log=json.load(urllib.request.urlopen('http://127.0.0.1:4500/__log'))
     assert not [l for l in log if '/unsubscribe' in l], 'must not unsubscribe before the button'

@@ -45,6 +45,7 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);bord
 
 <section class="card hide" id="uns"><h2>Unsubscribe people on the suppression list</h2>
 <p class="msg">The suppression list holds addresses that bounced (the mailbox does not exist). Mailcoach never sends to them, but they still show as “Subscribed”. This finds the people in the list chosen above who are Subscribed and on the suppression list, and marks them “Unsubscribed”. Nobody is deleted. Their address stays on the suppression list.</p>
+<label>Paste the addresses from Mailcoach’s Suppressions page here (any text is fine, the page picks out the email addresses)</label><textarea id="unsPaste" rows="5" placeholder="Open Mailcoach → Team → Suppressions, select the table text, copy, and paste here. Repeat for each page of results."></textarea>
 <div class="row"><button class="ghost" id="unsFind">Find them</button><button class="hide" id="unsGo">Unsubscribe them…</button></div><p class="msg" id="unsMsg"></p></section>
 
 <section class="card hide" id="conf"><h2>Confirm unconfirmed people</h2>
