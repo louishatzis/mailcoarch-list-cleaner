@@ -21,7 +21,7 @@ async function start() {
   try { const { lists } = await api('/api/lists'); sessionStorage.setItem('pw', pw);
     $('lists').innerHTML = lists.map((l) => `<option value="${l.uuid}" data-name="${l.name.replace(/"/g, '&quot;')}">${l.name}${l.count != null ? ` (${l.count})` : ''}</option>`).join('');
     try { reacherServer = (await api('/api/config')).reacher; } catch { reacherServer = false; }
-    applyReacher(); show('login', false); show('s1'); }
+    applyReacher(); show('login', false); show('s1'); show('conf'); }
   catch (e) { $('loginErr').textContent = e.status === 401 ? 'Wrong password.' : e.message; show('login'); }
 }
 $('go').onclick = () => { pw = $('pw').value.trim(); start(); };
@@ -264,4 +264,31 @@ $('prevOk').onclick = async () => {
     $('loadMsg').textContent = `${subs.length} rows read. ${inList} already in “${listName}” and ${supp} on the suppression list will be skipped.`; show('s2'); show('s3'); render(); $('s2').scrollIntoView({ behavior: 'smooth' }); show('prev', false);
   } catch (e) { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
   $('prevOk').disabled = false;
+};
+
+// ---- Confirm unconfirmed people (only one at a time; never touches unsubscribed people) ----
+let confPeople = [];
+async function confLoad() {
+  confPeople = []; let cursor = null; const list = $('lists').value;
+  do { const r = await api('/api/confirm?' + (cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + list)); confPeople.push(...r.people); cursor = r.next; $('confMsg').textContent = `Counting… ${confPeople.length}`; } while (cursor);
+}
+async function confRun(people) {
+  let ok = 0, skipped = 0, failed = 0, i = 0, lastErr = '';
+  const worker = async () => { while (i < people.length && failed < 5) { const p = people[i++];
+    try { const r = await api('/api/confirm', { method: 'POST', body: JSON.stringify({ uuid: p.uuid }) }); r.ok ? ok++ : skipped++; } catch (e) { failed++; lastErr = e.message; }
+    $('confMsg').textContent = `Confirming… ${ok + skipped + failed} of ${people.length}`; } };
+  await Promise.all([worker(), worker(), worker()]);
+  $('confMsg').textContent = `Done. ${ok} confirmed, ${skipped} skipped (not unconfirmed any more), ${failed} failed${failed ? ' (' + lastErr + ')' : ''}.` + (failed >= 5 ? ' Stopped after 5 errors.' : '');
+}
+$('confCount').onclick = async () => {
+  $('confMsg').textContent = 'Counting…'; show('confOne', false); show('confAll', false);
+  try { await confLoad(); $('confMsg').textContent = confPeople.length ? `${confPeople.length} people are unconfirmed in this list.` : 'Nobody is unconfirmed in this list.';
+    if (confPeople.length) { show('confOne'); $('confAll').textContent = `Confirm all ${confPeople.length}…`; show('confAll'); } }
+  catch (e) { $('confMsg').textContent = e.message; }
+};
+$('confOne').onclick = async () => { if (!confPeople.length) return; const p = confPeople.shift(); await confRun([p]); $('confMsg').textContent += ` Test person: ${p.email}. Check them in Mailcoach, then confirm the rest.`; };
+$('confAll').onclick = async () => {
+  if (!confPeople.length) return;
+  if (!confirm(`Confirm ${confPeople.length} people in this list? They will become “Subscribed” and receive your next campaign.`)) return;
+  const all = confPeople; confPeople = []; show('confOne', false); show('confAll', false); await confRun(all);
 };

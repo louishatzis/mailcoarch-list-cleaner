@@ -9,6 +9,9 @@ http.createServer((req,res)=>{ let b=''; req.on('data',c=>b+=c); req.on('end',()
   log.push(`${req.method} ${req.url} ${b}`);
   if(req.headers.authorization!=='Bearer T')return send(401,{});
   if(req.url==='/api/email-lists')return send(200,{data:[{uuid:'11111111-1111-1111-1111-111111111111',name:'Test list',active_subscribers_count:10}],links:{next:null}});
+  if(req.url.includes('filter[status]=unconfirmed'))return send(200,{data:[{uuid:'22222222-2222-2222-2222-222222222221',email:'u1@example.gr'},{uuid:'22222222-2222-2222-2222-222222222222',email:'u2@example.gr'}],links:{next:null}});
+  if(req.method==='GET'&&req.url.startsWith('/api/subscribers/22222222-2222-2222-2222-222222222222'))return send(200,{data:{status:'subscribed'}});
+  if(req.method==='GET'&&req.url.startsWith('/api/subscribers/2222'))return send(200,{data:{status:'unconfirmed'}});
   if(req.method==='POST'&&req.url.endsWith('/subscribers'))return send(201,{data:{}});
   if(req.method==='GET'&&req.url==='/api/suppressions')return send(200,{data:[{email:'blocked@example.gr'}],links:{next:null}});
   const base='http://127.0.0.1:'+PORT_MC+'/api/email-lists/11111111-1111-1111-1111-111111111111/subscribers';
@@ -18,7 +21,7 @@ http.createServer((req,res)=>{ let b=''; req.on('data',c=>b+=c); req.on('end',()
 });}).listen(PORT_MC,'127.0.0.1');
 process.env.APP_PASSWORD='pw';process.env.MAILCOACH_API_URL=`http://127.0.0.1:${PORT_MC}/api`;process.env.MAILCOACH_TOKEN='T';
 if(!process.env.NO_REACHER)process.env.REACHER_URL=`http://127.0.0.1:${PORT_SITE}/fake-reacher`;
-const fns={};for(const n of['lists','subscribers','verify','tag','suppress','suppressions','add','config'])fns['/api/'+n]=(await import(`../netlify/functions/${n}.mjs`)).default;
+const fns={};for(const n of['lists','subscribers','verify','tag','suppress','suppressions','add','config','confirm'])fns['/api/'+n]=(await import(`../netlify/functions/${n}.mjs`)).default;
 const types={'.html':'text/html','.js':'text/javascript'};
 http.createServer((req,res)=>{ let b=''; req.on('data',c=>b+=c); req.on('end',async()=>{
   const u=new URL(req.url,'http://x');

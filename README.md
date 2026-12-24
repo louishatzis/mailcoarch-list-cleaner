@@ -113,3 +113,7 @@ In step 2, the box **Don’t mailbox-check these domains** takes one domain per 
 
 ## Safety stop
 If 6 checks in a row get no answer, the page stops by itself and says that Reacher seems stuck. Nothing is lost. On the server run `docker restart reacher`, then press **Check with Reacher** again and only the addresses without an answer are retried. Reacher can also be started with its own time limit for slow mail servers, so that it does not keep working on checks the page has already given up on: add `-e RCH__SMTP_TIMEOUT=10` to the `docker run` command that starts it.
+
+## Confirm unconfirmed people
+
+Some Mailcoach lists keep new people as "Unconfirmed", and campaigns only go to "Subscribed" people. The "Confirm unconfirmed people" box (shown after sign-in, for the list chosen in step 1) counts them and confirms them. Try "Confirm just 1 first (test)", check that person in Mailcoach, then confirm the rest. Anyone who has unsubscribed is never touched: the server re-checks each person's status just before confirming.
