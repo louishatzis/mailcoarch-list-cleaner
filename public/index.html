@@ -53,7 +53,12 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <div class="row"><button class="ghost" id="csvAll">Download full report (CSV)</button><button class="ghost" id="csvReview">Download review list (CSV)</button><button id="apply">Add tags in Mailcoach…</button><button id="addNew" class="hide">Add to Mailcoach…</button><button class="ghost" id="suppress">Block not-found addresses…</button></div>
 <p class="msg" id="applyMsg"></p><div class="bar"><i id="prog2"></i></div></section>
 
-<section class="card hide" id="s4"><h2>Needs your decision</h2><table><thead><tr><th>Email</th><th>Why</th><th>Suggested fix</th></tr></thead><tbody id="rev"></tbody></table><p class="msg" id="revMore"></p></section>
+<section class="card hide" id="s4"><h2>Needs your decision</h2>
+<p class="msg" id="revIntro"></p>
+<div class="row"><div><label>Show</label><select id="revFilter"></select></div><div><label>Search</label><input id="revSearch" placeholder="part of an email"></div></div>
+<div class="row" style="margin:12px 0"><button class="ghost" id="selAll">Select all shown</button><button class="ghost" id="selNone">Clear selection</button>
+<button id="decInc">Include selected</button><button class="ghost" id="decExc">Exclude selected</button><button class="ghost" id="decFix">Use suggested fix</button><button class="ghost" id="decReset">Undo my choice</button></div>
+<div style="max-height:520px;overflow:auto"><table><thead><tr><th></th><th>Email</th><th>Why</th><th>Suggested fix</th><th>Status</th><th></th></tr></thead><tbody id="rev"></tbody></table></div><p class="msg" id="revMore"></p></section>
 
 <dialog id="dlg3"><h3 style="margin-top:0;color:var(--gold)">Add these addresses to Mailcoach?</h3><div id="dlg3Body"></div>
 <p class="msg">Only addresses that passed the checks are added, each with tags that show the check result. Anyone already in the list (including people who unsubscribed) or on the suppression list is skipped and never re-subscribed. Nothing is sent.</p>

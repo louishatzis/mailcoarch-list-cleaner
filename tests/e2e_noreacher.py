@@ -1,6 +1,6 @@
 import os,subprocess,time
 from playwright.sync_api import sync_playwright
-open('/tmp/list2.csv','w').write('Email,First Name\nanna@example.gr,Anna\nnew1@example.gr,Nia\nNEW2@example.gr,Nik\ninfo@newfirm.gr,\nbad@@x,\nnew1@example.gr,Dup\nsales@shop.gr,\n')
+open('/tmp/list2.csv','w').write('Email,First Name\nanna@example.gr,Anna\nnew1@example.gr,Nia\nNEW2@example.gr,Nik\ninfo@newfirm.gr,\nbad@@x,\nnew1@example.gr,Dup\nsales@shop.gr,\ntim@gmial.com,Tim\n')
 srv=subprocess.Popen(['node','tests/e2e_server.mjs'],env={**os.environ,'NO_REACHER':'1'}); time.sleep(1.5)
 try:
   with sync_playwright() as p:
@@ -10,6 +10,12 @@ try:
     pg.check('input[value=csv]'); pg.set_input_files('#csvfile','/tmp/list2.csv'); pg.click('#load'); pg.wait_for_selector('#map:not(.hide)'); pg.click('#mapOk'); pg.wait_for_selector('#prev:not(.hide)'); pg.click('#prevOk'); pg.wait_for_selector('#s2:not(.hide)')
     print('note ->',pg.inner_text('#reachNote')); print('run button disabled ->',pg.is_disabled('#run'))
     print('plan (roles excluded) ->',pg.inner_text('#planStats').replace('\n',' '))
-    pg.check('#oRole'); print('plan (roles included) ->',pg.inner_text('#planStats').replace('\n',' '))
+    pg.select_option('#revFilter','role address'); pg.click('#selAll'); pg.click('#decInc')
+    print('after including role addresses ->',pg.inner_text('#planStats').replace('\n',' '))
+    pg.select_option('#revFilter',''); pg.fill('#revSearch','tim@'); pg.click('#selAll'); pg.click('#decFix')
+    print('after fixing typo ->',pg.inner_text('#planStats').replace('\n',' ')); pg.screenshot(path='/home/claude/work/e2e_review.png',full_page=True)
+    pg.fill('#revSearch',''); pg.select_option('#revFilter',''); print('table rows ->',pg.eval_on_selector_all('#rev tr','e=>e.length'),'| statuses:',pg.eval_on_selector_all('#rev tr','els=>els.map(e=>e.children[1].innerText+": "+e.children[4].innerText)'))
     pg.click('#addNew'); pg.wait_for_selector('#dlg3[open]'); pg.click('#yes3'); pg.wait_for_function("document.getElementById('applyMsg').textContent.startsWith('Done')"); print('add ->',pg.inner_text('#applyMsg')); print('errors:',errs); b.close()
+  import json,urllib.request
+  print('\n'.join(__import__('re').findall(r'"email":"[^"]+"',' '.join(l for l in json.loads(urllib.request.urlopen('http://127.0.0.1:4500/__log').read()) if l.startswith('POST /api/email-lists')))))
 finally: srv.terminate()

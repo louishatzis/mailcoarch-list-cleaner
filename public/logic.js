@@ -33,6 +33,8 @@ export function analyse(subscribers) {
 // Which pile does one item belong to right now?  send | review | exclude | unchecked
 export function groupOf(it, opts) {
   if (it.hard) return 'exclude';
+  if (it.decision === 'exclude') return 'exclude';
+  if (it.decision === 'include' && it.reach !== 'invalid') return 'send';   // the person chose this address by hand
   if (it.suggestion) return 'review';
   if (it.reach === 'invalid') return 'exclude';
   if (opts.reacher && !it.reach) return 'unchecked';

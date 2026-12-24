@@ -70,7 +70,7 @@ $('load').onclick = async () => {
       $('loadMsg').textContent = `${csvRows.length} lines read. Check the columns below.`; $('map').scrollIntoView({ behavior: 'smooth' });
     } else {
     do { const j = await api(`/api/subscribers?${cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + uuid}`); all = all.concat(j.subscribers); cursor = j.next || ''; $('loadMsg').textContent = `Loaded ${all.length}…`; } while (cursor);
-    items = analyse(all); const cached = JSON.parse(sessionStorage.getItem('cache:' + uuid) || '{}');
+    picked.clear(); existingSet = blockedSet = null; items = analyse(all); const cached = JSON.parse(sessionStorage.getItem('cache:' + uuid) || '{}');
     for (const it of items) if (cached[it.email_clean]) Object.assign(it, cached[it.email_clean]);
     const reused = applyPrior(items, +$('fresh').value);
     window.__uuid = uuid;
@@ -87,10 +87,44 @@ function render() {
     stat(c((i) => i.reach === 'invalid'), 'mailbox not found', 'bad');
   const p = plan(items, { ...o, shuffle: false });
   $('planStats').innerHTML = stat(p.batches[0].length, 'ready to use', 'ok') + stat(p.review.length, 'to review', 'warn') + stat(p.exclude.length, 'excluded', 'bad') + (p.unchecked.length ? stat(p.unchecked.length, 'not checked yet', 'warn') : '');
-  const revAll = [...p.review, ...p.exclude.filter((i) => i.hard !== 'duplicate')], rev = revAll.slice(0, 200);
-  $('rev').innerHTML = rev.map((i) => `<tr><td>${esc(i.email_clean || i.email)}</td><td>${esc(i.hard || reason(i))}</td><td>${esc(i.suggestion)}</td></tr>`).join('');
-  $('revMore').textContent = revAll.length > rev.length ? 'Showing the first 200. Download the CSV for the rest.' : ''; show('s4', rev.length > 0);
+  renderReview(o);
 }
+let picked = new Set(), existingSet = null, blockedSet = null;
+const natural = (it, o) => groupOf({ ...it, decision: '' }, o);
+const why = (it) => it.hard || reason(it) || (it.fixed ? 'typo fixed by you' : 'chosen by you');
+function reviewRows(o) { return items.map((it, k) => ({ it, k })).filter(({ it }) => ['review', 'exclude'].includes(natural(it, o)) || it.decision); }
+function renderReview(o) {
+  const all = reviewRows(o); show('s4', all.length > 0); if (!all.length) return;
+  const counts = {}; for (const { it } of all) counts[why(it)] = (counts[why(it)] || 0) + 1;
+  const cur = $('revFilter').value || ''; $('revFilter').innerHTML = `<option value="">Everything (${all.length})</option>` + Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([r, n]) => `<option value="${esc(r)}"${r === cur ? ' selected' : ''}>${esc(r)} (${n})</option>`).join('');
+  const f = $('revFilter').value, q = $('revSearch').value.trim().toLowerCase();
+  const rows = all.filter(({ it }) => (!f || why(it) === f) && (!q || (it.email_clean || it.email || '').includes(q))); const shown = rows.slice(0, 600);
+  const stateOf = (it) => (it.hard ? 'excluded, cannot be included' : it.decision === 'include' ? 'you included it' : it.decision === 'exclude' ? 'you excluded it' : natural(it, o) === 'exclude' ? 'excluded' : 'undecided, not used');
+  $('rev').innerHTML = shown.map(({ it, k }) => `<tr><td>${it.hard ? '' : `<input type="checkbox" class="rsel" data-k="${k}" ${picked.has(k) ? 'checked' : ''}>`}</td><td>${esc(it.email_clean || it.email)}</td><td>${esc(why(it))}</td><td>${esc(it.suggestion)}</td><td>${esc(stateOf(it))}</td>
+    <td style="white-space:nowrap">${it.hard ? '' : `<button class="ghost rb" data-k="${k}" data-a="include">Include</button> <button class="ghost rb" data-k="${k}" data-a="exclude">Exclude</button>`}</td></tr>`).join('');
+  $('revMore').textContent = rows.length > shown.length ? `Showing ${shown.length} of ${rows.length}. Use the filter or the search to narrow it down.` : `${rows.length} addresses shown.`;
+  $('revIntro').textContent = `${all.length} addresses need a decision or were left out. Only the ones you include are used. “Undecided” addresses are left out.${mode === 'list' ? '' : ' Typos can be fixed with “Use suggested fix”.'}`;
+}
+function decide(keys, action) {
+  const o = opts();
+  for (const k of keys) { const it = items[k]; if (!it || it.hard) continue;
+    if (action === 'fix') { if (mode !== 'csv' || !it.suggestion) continue; fixAddress(it); }
+    else it.decision = action === 'reset' ? '' : action; }
+  render();
+}
+function fixAddress(it) {
+  it.email = it.suggestion; it.email_clean = it.suggestion; it.suggestion = ''; it.fixed = true; it.decision = 'include';
+  if (items.some((x) => x !== it && !x.hard && x.email_clean === it.email_clean)) it.hard = 'duplicate';
+  else if (existingSet && existingSet.has(it.email_clean)) it.hard = 'already in this list (any status, e.g. unsubscribed)';
+  else if (blockedSet && blockedSet.has(it.email_clean)) it.hard = 'on Mailcoach suppression list';
+}
+const selected = () => [...document.querySelectorAll('.rsel:checked')].map((e) => +e.dataset.k);
+$('rev').onclick = (e) => { const b = e.target.closest('.rb'); if (b) decide([+b.dataset.k], b.dataset.a); const c = e.target.closest('.rsel'); if (c) (c.checked ? picked.add(+c.dataset.k) : picked.delete(+c.dataset.k)); };
+$('selAll').onclick = () => { document.querySelectorAll('.rsel').forEach((c) => { c.checked = true; picked.add(+c.dataset.k); }); };
+$('selNone').onclick = () => { picked.clear(); document.querySelectorAll('.rsel').forEach((c) => (c.checked = false)); };
+const bulk = (a) => () => { const ks = selected(); if (!ks.length) { $('revMore').textContent = 'Tick some addresses first, or use “Select all shown”.'; return; } if (!(a === 'exclude' && ks.length > 20) || confirm(`Exclude ${ks.length} addresses?`)) { decide(ks, a); picked.clear(); } };
+$('decInc').onclick = bulk('include'); $('decExc').onclick = bulk('exclude'); $('decFix').onclick = bulk('fix'); $('decReset').onclick = bulk('reset');
+$('revFilter').onchange = () => renderReview(opts()); $('revSearch').oninput = () => renderReview(opts());
 const esc = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const reason = (i) => (i.reach === 'invalid' ? 'mailbox not found' : [i.role ? 'role address' : '', i.suggestion ? 'possible typo' : '', i.why].filter(Boolean).join(', ') || i.reach);
 ['oUnknown', 'oRisky', 'oRole'].forEach((id) => ($(id).onchange = render));
@@ -115,7 +149,7 @@ $('run').onclick = async () => {
 
 function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = name; a.click(); }
 const cols = ['email', 'email_clean', 'first_name', 'last_name', 'group', 'reason', 'suggestion'];
-const row = (i, g) => ({ ...i, group: g, reason: i.hard || reason(i) });
+const row = (i, g) => ({ ...i, group: g, reason: (i.hard || reason(i)) + (i.decision ? ` (you chose to ${i.decision})` : '') });
 $('csvAll').onclick = () => { const o = opts(); download('list-report.csv', toCsv(items.map((i) => row(i, groupOf(i, o))), cols)); };
 $('csvReview').onclick = () => { const o = opts(); download('list-review.csv', toCsv(items.filter((i) => ['review', 'exclude'].includes(groupOf(i, o))).map((i) => row(i, groupOf(i, o))), cols)); };
 
@@ -187,10 +221,10 @@ $('prevOk').onclick = async () => {
     const info = inspectCsv(csvRows, $('hasHeader').checked);
     const subs = buildSubscribers(info.body, mapCols.map((c) => ({ index: c.index, role: c.role, prefix: c.prefix, name: c.name })));
     if (new Set(subs.flatMap((x) => x.csvTags)).size > 50 && !confirm('This creates more than 50 different tags. Continue?')) { $('prevOk').disabled = false; return; }
-    items = analyse(subs); $('loadMsg').textContent = `${subs.length} rows read. Checking “${listName}” for people who are already there…`;
+    picked.clear(); items = analyse(subs); $('loadMsg').textContent = `${subs.length} rows read. Checking “${listName}” for people who are already there…`;
     const existing = new Set((await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${uuid}&all=1`)).map((x) => String(x.email).trim().toLowerCase()));
     const blocked = new Set(await fetchAll('/api/suppressions', 'emails', '/api/suppressions'));
-    let inList = 0, supp = 0;
+    existingSet = existing; blockedSet = blocked; let inList = 0, supp = 0;
     for (const it of items) { if (it.hard) continue;
       if (existing.has(it.email_clean)) { it.hard = 'already in this list (any status, e.g. unsubscribed)'; inList++; }
       else if (blocked.has(it.email_clean)) { it.hard = 'on Mailcoach suppression list'; supp++; } }

@@ -77,6 +77,12 @@ t = tagsFor(mk('l@x.gr',[],{}),'send',NOW); assert.deepEqual(t.add,['hygiene-ok'
 t = tagsFor(mk('r@x.gr',['hygiene-ok'],{}),'review',NOW); assert.deepEqual(t.add,['hygiene-review']); assert.deepEqual(t.remove,['hygiene-ok']);
 t = tagsFor(mk('bad',[],{hard:'invalid format'}),'exclude',NOW); assert.deepEqual(t.add,['hygiene-exclude','hygiene-invalid']);
 t = tagsFor(mk('g@x.gr',[],{reach:'invalid'}),'exclude',NOW); assert.deepEqual(t.add,['verified-2026-12','hygiene-exclude','hygiene-invalid']);
+// hand decisions override the review group, but never hard problems or a missing mailbox
+const oo={reacher:false,includeUnknown:true,includeRisky:false,includeRole:false};
+let d=mk('info@x.gr',[],{role:true}); assert.equal(groupOf(d,oo),'review'); d.decision='include'; assert.equal(groupOf(d,oo),'send'); d.decision='exclude'; assert.equal(groupOf(d,oo),'exclude');
+d=mk('a@x.gr',[],{hard:'duplicate',decision:'include'}); assert.equal(groupOf(d,oo),'exclude');
+d=mk('a@x.gr',[],{reach:'invalid',decision:'include'}); assert.equal(groupOf(d,{...oo,reacher:true}),'exclude');
+d=mk('a@gmial.com',[],{suggestion:'a@gmail.com'}); assert.equal(groupOf(d,oo),'review');
 // suppression eligibility: only "mailbox not found", never typos, format problems, risky or unknown
 assert.equal(suppressible(mk('a@b.gr',[],{reach:'invalid'})),true);
 assert.equal(suppressible(mk('a@gmial.com',[],{reach:'invalid',suggestion:'a@gmail.com'})),false);

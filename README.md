@@ -60,6 +60,13 @@ Pressing **Confirm columns** shows a preview of the first 10 rows with the colum
 
 Nobody is ever re-subscribed: the page checks first, and the add call also asks Mailcoach to refuse existing subscribers. Review and excluded addresses are not added (download them as CSV). If the list uses double opt-in, tick the box that says people already agreed to receive email only if that is true, otherwise they get a confirmation email. If a run is interrupted, run it again: addresses already added are skipped.
 
+## Deciding on the doubtful addresses
+Everything that needs a decision is listed in **Needs your decision**, all of it, not just the first rows. You can filter by reason (for example "role address"), search by part of an email, and then:
+- tick rows (or **Select all shown**) and press **Include selected** or **Exclude selected**, or use the buttons on a single row,
+- press **Use suggested fix** to correct a typo such as `gmial.com` (only for CSV uploads; the corrected address is then included, and is still checked against the list and the suppression list),
+- press **Undo my choice** to go back.
+Addresses with a hard problem (invalid format, duplicate, already in the list, suppressed, mailbox not found) can't be included. Undecided addresses are left out.
+
 ## Running it again later
 - Each checked contact gets `verified-YYYY-MM` plus one result tag: `hygiene-ok`, `hygiene-risky`, `hygiene-unknown` or `hygiene-invalid`.
 - Next time, contacts checked within the window you choose (default 3 months) are skipped and their earlier result is reused, so only new or old contacts are checked.
