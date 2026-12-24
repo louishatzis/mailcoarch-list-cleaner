@@ -126,3 +126,45 @@ export function csvToSubscribers(text) {
   const subs = body.map((r) => ({ uuid: '', email: (r[ec] || '').trim(), first_name: ((fc >= 0 ? r[fc] : nc >= 0 ? r[nc] : '') || '').trim(), last_name: ((lc >= 0 ? r[lc] : '') || '').trim(), tags: [] }));
   return { subs, info: `${subs.length} rows read. Email column: ${hasHeader ? rows[0][ec].trim() : 'column ' + (ec + 1) + ' (no header found)'}.` };
 }
+
+// ---- column mapping for CSV upload
+export function sanitizeTag(v) {
+  return String(v || '').trim().replace(/[^\p{L}\p{N}_ .:-]/gu, '-').replace(/\s+/g, ' ').slice(0, 64).trim();
+}
+const hasAt = (v) => String(v || '').includes('@');
+
+// Looks at the parsed rows and proposes which column is what.
+export function inspectCsv(rows, hasHeaderOverride) {
+  if (!rows.length) return null;
+  const width = Math.max(...rows.map((r) => r.length));
+  const first = rows[0].map((h) => String(h || '').trim());
+  const hdrGuess = first.some((h) => /e-?mail/i.test(h)) || (!first.some(hasAt) && rows.slice(1).some((r) => r.some(hasAt)));
+  const hasHeader = hasHeaderOverride === undefined ? hdrGuess : hasHeaderOverride;
+  const body = hasHeader ? rows.slice(1) : rows;
+  const cols = Array.from({ length: width }, (_, c) => {
+    const name = hasHeader && first[c] ? first[c] : `Column ${c + 1}`;
+    const vals = body.map((r) => String(r[c] || '').trim()).filter(Boolean);
+    return { index: c, name, sample: [...new Set(vals)].slice(0, 3), distinct: new Set(vals).size, filled: vals.length, ats: vals.filter(hasAt).length, role: 'ignore', prefix: true };
+  });
+  const pick = (re, role, avoid) => { const c = cols.find((x) => x.role === 'ignore' && re.test(x.name) && !(avoid && avoid.test(x.name))); if (c) c.role = role; };
+  pick(/e-?mail/i, 'email');
+  if (!cols.some((c) => c.role === 'email')) { const best = [...cols].sort((a, b) => b.ats - a.ats)[0]; if (best && best.ats > 0) best.role = 'email'; }
+  pick(/^(first|given)|first.?name|όνομα/i, 'first', /last|sur/i);
+  pick(/last.?name|surname|family|επώνυμο/i, 'last');
+  if (!cols.some((c) => c.role === 'first')) pick(/^(full )?name$/i, 'first');
+  return { hasHeader, cols, body };
+}
+
+// mapping: [{index, role: email|first|last|tag|ignore, prefix, name}] -> subscribers with csvTags
+export function buildSubscribers(body, mapping) {
+  const by = (role) => mapping.find((m) => m.role === role);
+  const em = by('email'), fi = by('first'), la = by('last'), tg = mapping.filter((m) => m.role === 'tag');
+  return body.map((r) => {
+    const csvTags = [];
+    for (const m of tg) for (const part of String(r[m.index] || '').split(/[;|]/)) {
+      const v = sanitizeTag(part); if (!v) continue;
+      const t = sanitizeTag(m.prefix ? `${m.name}:${v}` : v); if (t && !csvTags.includes(t)) csvTags.push(t);
+    }
+    return { uuid: '', email: String(r[em.index] || '').trim(), first_name: fi ? String(r[fi.index] || '').trim() : '', last_name: la ? String(r[la.index] || '').trim() : '', tags: [], csvTags: csvTags.slice(0, 12) };
+  });
+}

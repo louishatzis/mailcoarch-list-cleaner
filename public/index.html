@@ -28,6 +28,12 @@ dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold2);bor
 <label><input type="radio" name="mode" value="csv">A CSV file from my computer (the good addresses are added to a Mailcoach list)</label>
 <div class="row"><div id="csvBox" class="hide"><label>CSV file (one column with emails; first and last name are optional)</label><input id="csvfile" type="file" accept=".csv,.txt,text/csv"></div><div><label id="listLabel">Mailcoach list</label><select id="lists"></select></div><div><label>Skip contacts already checked in the last</label><select id="fresh"><option value="3" selected>3 months</option><option value="1">1 month</option><option value="6">6 months</option><option value="0">never skip (check everyone)</option></select></div><button id="load">Load subscribers</button></div><p class="msg" id="loadMsg"></p></section>
 
+<section class="card hide" id="map"><h2>Match the columns</h2>
+<p class="msg">Choose what each column is. Only the columns you mark are imported. “Tag” turns each value in the column into a tag on that person.</p>
+<label><input type="checkbox" id="hasHeader" checked>The first row contains column names</label>
+<table><thead><tr><th>Column</th><th>Examples</th><th>Different values</th><th>Use as</th><th></th></tr></thead><tbody id="mapRows"></tbody></table>
+<p class="msg" id="mapMsg"></p><button id="mapOk">Confirm columns</button></section>
+
 <section class="card hide" id="s2"><h2>2. Check</h2><div class="stats" id="stats"></div>
 <div class="row"><div><label>Parallel checks</label><select id="conc"><option>1</option><option selected>3</option><option>5</option></select></div>
 <button id="run">Check with Reacher</button><button class="ghost" id="stop" disabled>Pause</button></div>

@@ -42,10 +42,15 @@ Redeploy after saving the variables. The token and password never reach the brow
 6. In Mailcoach, create a campaign per batch, targeting the tag (use a segment on the tag), and schedule them on different days.
 
 ## Starting from a CSV file
-Choose **A CSV file from my computer** in step 1, pick the Mailcoach list to add to, and select the file. It needs one column with emails (a header like "Email" is detected; first and last name columns are optional). The page then:
+Choose **A CSV file from my computer** in step 1, pick the Mailcoach list to add to, and select the file. The page then shows every column with a few sample values and how many different values it holds. For each column you choose:
+- **Email**, **First name**, **Last name**: used for the import. The page guesses these from the headers, and you can change them.
+- **Tag from values**: each value in that column becomes a tag on the person. Tags start with the column name by default (a "City" column gives `City:Athens`), which you can switch off. A cell with several values separated by `;` or `|` gives several tags.
+- **Ignore**: not imported. All other columns start as Ignore, so nothing like phone numbers becomes a tag by accident.
+
+Nothing happens until you press **Confirm columns**. The page then:
 1. skips anyone already in that list in any status, **including people who unsubscribed**, and anyone on Mailcoach's suppression list,
 2. runs the same checks (format, duplicates, typos, disposable, role, Reacher),
-3. after you confirm, adds only the good addresses to the list, each with its batch tag.
+3. after you confirm in a last dialog, adds only the good addresses to the list, each with its batch tag plus the tags from your columns.
 
 Nobody is ever re-subscribed: the page checks first, and the add call also asks Mailcoach to refuse existing subscribers. Review and excluded addresses are not added (download them as CSV). If the list uses double opt-in, tick the box that says people already agreed to receive email only if that is true, otherwise they get a confirmation email. If a run is interrupted, run it again: addresses already added are skipped.
 

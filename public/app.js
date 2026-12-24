@@ -1,4 +1,4 @@
-import { analyse, plan, groupOf, toCsv, applyPrior, tagsFor, suppressible, csvToSubscribers } from './logic.js';
+import { analyse, plan, groupOf, toCsv, applyPrior, tagsFor, suppressible, parseCsv, inspectCsv, buildSubscribers } from './logic.js';
 const $ = (id) => document.getElementById(id);
 let pw = sessionStorage.getItem('pw') || '', items = [], listName = '', reacherOn = true, stopFlag = false;
 
@@ -22,9 +22,30 @@ $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').clic
 $('showpw').onchange = () => { $('pw').type = $('showpw').checked ? 'text' : 'password'; };
 if (pw) start();
 
-let mode = 'list';
+let mode = 'list', csvRows = [], mapCols = [];
+const ROLES = [['ignore', 'Ignore (don’t import)'], ['email', 'Email'], ['first', 'First name'], ['last', 'Last name'], ['tag', 'Tag from values']];
+function renderMap() {
+  const info = inspectCsv(csvRows, $('hasHeader').checked); mapCols = info.cols;
+  $('mapRows').innerHTML = mapCols.map((c, i) => `<tr><td><b>${esc(c.name)}</b></td><td class="msg">${c.sample.map(esc).join('<br>') || '<i>empty</i>'}</td><td>${c.distinct}</td>
+    <td><select data-i="${i}" class="role">${ROLES.map(([v, l]) => `<option value="${v}"${c.role === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td><label class="${c.role === 'tag' ? '' : 'hide'}" id="pf${i}" style="margin:0"><input type="checkbox" data-i="${i}" class="pfx" ${c.prefix ? 'checked' : ''}>start the tag with “${esc(c.name)}:”</label></td></tr>`).join('');
+  $('mapRows').querySelectorAll('.role').forEach((el) => (el.onchange = () => { mapCols[+el.dataset.i].role = el.value; $('pf' + el.dataset.i).classList.toggle('hide', el.value !== 'tag'); mapNote(); }));
+  $('mapRows').querySelectorAll('.pfx').forEach((el) => (el.onchange = () => { mapCols[+el.dataset.i].prefix = el.checked; mapNote(); }));
+  mapNote();
+}
+function mapNote() {
+  const info = inspectCsv(csvRows, $('hasHeader').checked), map = mapCols.map((c) => ({ index: c.index, role: c.role, prefix: c.prefix, name: c.name }));
+  const emails = map.filter((m) => m.role === 'email').length, dup = ['first', 'last'].some((r) => map.filter((m) => m.role === r).length > 1);
+  const msgEl = $('mapMsg'); msgEl.className = 'msg err'; $('mapOk').disabled = true;
+  if (emails !== 1) { msgEl.textContent = emails ? 'Only one column can be the email.' : 'Choose which column holds the email addresses.'; return; }
+  if (dup) { msgEl.textContent = 'Only one column can be the first name, and one the last name.'; return; }
+  const subs = buildSubscribers(info.body, map), tags = new Set(subs.flatMap((s) => s.csvTags));
+  msgEl.className = 'msg'; $('mapOk').disabled = false;
+  msgEl.textContent = `${subs.length} rows. ${tags.size ? `This will create ${tags.size} different tags${tags.size > 50 ? ' — that is a lot, check the tag columns' : ''}: ${[...tags].slice(0, 6).join(', ')}${tags.size > 6 ? ', …' : ''}` : 'No tags from columns.'}`;
+}
+$('hasHeader').onchange = renderMap;
 document.querySelectorAll('input[name=mode]').forEach((r) => (r.onchange = () => {
-  mode = r.value; const csv = mode === 'csv';
+  mode = r.value; const csv = mode === 'csv'; if (!csv) show('map', false);
   show('csvBox', csv); show('addNew', csv); show('confRow', csv); show('apply', !csv); show('suppress', !csv);
   $('listLabel').textContent = csv ? 'Add the cleaned addresses to this Mailcoach list' : 'Mailcoach list';
   $('load').textContent = csv ? 'Read CSV' : 'Load subscribers'; $('fresh').parentElement.classList.toggle('hide', csv);
@@ -37,16 +58,9 @@ $('load').onclick = async () => {
   try {
     if (mode === 'csv') {
       const f = $('csvfile').files[0]; if (!f) throw new Error('Choose a CSV file first.');
-      const { subs, info } = csvToSubscribers(await f.text()); if (!subs.length) throw new Error(info);
-      items = analyse(subs); $('loadMsg').textContent = `${info} Checking “${listName}” for people who are already there…`;
-      const existing = new Set((await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${uuid}&all=1`)).map((x) => String(x.email).trim().toLowerCase()));
-      const blocked = new Set(await fetchAll('/api/suppressions', 'emails', '/api/suppressions'));
-      let inList = 0, supp = 0;
-      for (const it of items) { if (it.hard) continue;
-        if (existing.has(it.email_clean)) { it.hard = 'already in this list (any status, e.g. unsubscribed)'; inList++; }
-        else if (blocked.has(it.email_clean)) { it.hard = 'on Mailcoach suppression list'; supp++; } }
-      window.__uuid = uuid; $('prefix').value = 'clean-' + new Date().toISOString().slice(0, 7);
-      $('loadMsg').textContent = `${info} ${inList} already in “${listName}” and ${supp} on the suppression list will be skipped.`; show('s2'); show('s3'); render();
+      csvRows = parseCsv(await f.text()); if (!csvRows.length) throw new Error('The file is empty.');
+      const hdr = inspectCsv(csvRows); $('hasHeader').checked = hdr.hasHeader; renderMap(); show('map'); show('s2', false); show('s3', false); show('s4', false);
+      $('loadMsg').textContent = `${csvRows.length} lines read. Check the columns below.`; $('map').scrollIntoView({ behavior: 'smooth' });
     } else {
     do { const j = await api(`/api/subscribers?${cursor ? 'cursor=' + encodeURIComponent(cursor) : 'list=' + uuid}`); all = all.concat(j.subscribers); cursor = j.next || ''; $('loadMsg').textContent = `Loaded ${all.length}…`; } while (cursor);
     items = analyse(all); const cached = JSON.parse(sessionStorage.getItem('cache:' + uuid) || '{}');
@@ -135,10 +149,11 @@ let addJobs = [];
 $('addNew').onclick = () => {
   const o = opts(), p = plan(items, o), pre = ($('prefix').value || 'clean').trim().replace(/[^\w .:-]/g, '-');
   if (p.unchecked.length && !confirm(`${p.unchecked.length} contacts are not checked with Reacher yet. They will NOT be added. Continue?`)) return;
-  addJobs = p.batches.flatMap((b, k) => b.map((i) => ({ it: i, tags: tagsFor(i, `${pre}-batch-${k + 1}`).add })));
+  addJobs = p.batches.flatMap((b, k) => b.map((i) => ({ it: i, tags: [...new Set([...tagsFor(i, `${pre}-batch-${k + 1}`).add, ...(i.csvTags || [])])] })));
+  const extra = new Set(addJobs.flatMap((j) => j.it.csvTags || []));
   if (!addJobs.length) { $('applyMsg').textContent = 'Nothing to add.'; return; }
   const counts = p.batches.map((b, k) => `<li><b>${esc(pre)}-batch-${k + 1}</b>: ${b.length} addresses</li>`).join('');
-  $('dlg3Body').innerHTML = `<p>Into the list: <b>${esc(listName)}</b></p><ul>${counts}</ul><p class="msg">Not added: ${p.review.length} to review, ${p.exclude.length} excluded.${$('skipConf').checked ? '' : ' If this list uses double opt-in, each person receives a confirmation email.'}</p>`;
+  $('dlg3Body').innerHTML = `<p>Into the list: <b>${esc(listName)}</b></p><ul>${counts}</ul><p class="msg">${extra.size ? `Tags from your columns: ${extra.size} different (${[...extra].slice(0, 5).map(esc).join(', ')}${extra.size > 5 ? ', …' : ''}). ` : ''}Not added: ${p.review.length} to review, ${p.exclude.length} excluded.${$('skipConf').checked ? '' : ' If this list uses double opt-in, each person receives a confirmation email.'}</p>`;
   $('dlg3').showModal();
 };
 $('no3').onclick = () => $('dlg3').close();
@@ -150,4 +165,23 @@ $('yes3').onclick = async () => {
       done++; $('prog2').style.width = (100 * done) / addJobs.length + '%'; $('applyMsg').textContent = `${done} of ${addJobs.length}: ${added} added, ${skipped} skipped${failed ? `, ${failed} failed` : ''}`; } }
   await Promise.all(Array.from({ length: 3 }, worker));
   $('applyMsg').textContent = `Done. ${added} added to “${listName}”, ${skipped} skipped because they already exist${failed ? `, ${failed} failed (run it again: people already added are skipped)` : ''}.`; $('addNew').disabled = false;
+};
+
+$('mapOk').onclick = async () => {
+  const sel = $('lists'), uuid = sel.value; listName = sel.selectedOptions[0].dataset.name; $('mapOk').disabled = true; $('loadMsg').className = 'msg';
+  try {
+    const info = inspectCsv(csvRows, $('hasHeader').checked);
+    const subs = buildSubscribers(info.body, mapCols.map((c) => ({ index: c.index, role: c.role, prefix: c.prefix, name: c.name })));
+    if (new Set(subs.flatMap((x) => x.csvTags)).size > 50 && !confirm('This creates more than 50 different tags. Continue?')) { $('mapOk').disabled = false; return; }
+    items = analyse(subs); $('loadMsg').textContent = `${subs.length} rows read. Checking “${listName}” for people who are already there…`;
+    const existing = new Set((await fetchAll('/api/subscribers', 'subscribers', `/api/subscribers?list=${uuid}&all=1`)).map((x) => String(x.email).trim().toLowerCase()));
+    const blocked = new Set(await fetchAll('/api/suppressions', 'emails', '/api/suppressions'));
+    let inList = 0, supp = 0;
+    for (const it of items) { if (it.hard) continue;
+      if (existing.has(it.email_clean)) { it.hard = 'already in this list (any status, e.g. unsubscribed)'; inList++; }
+      else if (blocked.has(it.email_clean)) { it.hard = 'on Mailcoach suppression list'; supp++; } }
+    window.__uuid = uuid; $('prefix').value = 'clean-' + new Date().toISOString().slice(0, 7);
+    $('loadMsg').textContent = `${subs.length} rows read. ${inList} already in “${listName}” and ${supp} on the suppression list will be skipped.`; show('s2'); show('s3'); render(); $('s2').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
+  $('mapOk').disabled = false;
 };

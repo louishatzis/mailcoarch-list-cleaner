@@ -1,5 +1,5 @@
 import http from 'node:http'; import assert from 'node:assert/strict';
-import { analyse, plan, toCsv, groupOf, applyPrior, tagsFor, suppressible, verifiedTag, HY, parseCsv, csvToSubscribers } from '../public/logic.js';
+import { analyse, plan, toCsv, groupOf, applyPrior, tagsFor, suppressible, verifiedTag, HY, parseCsv, csvToSubscribers, inspectCsv, buildSubscribers, sanitizeTag } from '../public/logic.js';
 
 // ---- logic
 const subs = [
